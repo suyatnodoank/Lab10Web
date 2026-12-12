@@ -1,370 +1,966 @@
-# Lab10Web: Praktikum 10 PHP OOP dan Framework Modular
+# Praktikum 11: Autentikasi dan Manajemen Sesi PHP
 
-**Mata Kuliah:** Pemrograman Web
+Lanjutan dari base project **Praktikum 10 (PHP OOP dan Framework Modular)**. Aplikasi ini menambahkan fitur registrasi, login, logout, session, pembatasan akses route, dan hak akses berdasarkan role, tanpa membuat aplikasi baru. Modul CRUD artikel dan barang dari praktikum sebelumnya tetap berjalan.
 
-**Nama:** Suyatno
+| Identitas | Keterangan |
+|---|---|
+| Nama | Suyatno |
+| NIM | _(isi NIM)_ |
+| Kelas | _(isi kelas)_ |
+| Mata Kuliah | Pemrograman Web |
+| Program Studi | S1 Teknik Informatika |
+| Praktikum | 11 |
 
-**NIM:** 312510129
-
-**Kelas:** I253C
 ---
 
-## 1. Tujuan Project
+## 1. Fitur
 
-Repository ini berisi hasil Praktikum 10 (PHP OOP dan Framework Modular). Tujuannya adalah menerapkan konsep pemrograman berorientasi objek pada PHP dan menyusun aplikasi dengan struktur modular, meliputi:
+- Registrasi pengguna dengan validasi server dan password di-hash (`password_hash()`).
+- Login dengan `password_verify()`, pesan gagal dibuat umum agar tidak membocorkan email yang terdaftar.
+- Session dibuat saat login dan dihapus total saat logout (data session, cookie session, dan `session_destroy()`).
+- `session_regenerate_id(true)` dipanggil setelah login untuk mencegah session fixation.
+- Route terproteksi: pengguna yang belum login dialihkan ke halaman login.
+- Hak akses role: route `admin/kelola` hanya bisa dibuka role `admin` (selain itu 403).
+- Halaman dashboard dan profil yang menampilkan data dari session.
+- Menu sidebar berubah sesuai status login dan role.
+- Role `admin` tidak bisa dipilih lewat form registrasi (role selalu `user`).
 
-1. Class dan object, termasuk property, method, constructor, dan visibility.
-2. Class library `Form` untuk membuat form secara dinamis.
-3. Class library `Database` berbasis MySQLi dengan prepared statement.
-4. Struktur direktori modular dengan front controller, routing whitelist, halaman 404, dan URL rewrite melalui `.htaccess`.
-5. Refactoring aplikasi CRUD (data barang) dari Praktikum 9 menggunakan class `Form` dan `Database`.
+### Tambahan keamanan di luar modul
 
-## 2. Kebutuhan Perangkat
+- **Token CSRF** pada form registrasi, login, logout, dan hapus data.
+- **Logout lewat POST** (tombol di sidebar), bukan link biasa.
+- Hapus artikel/barang hanya lewat POST.
+- Artikel hanya bisa diubah atau dihapus oleh **penulisnya** atau **admin**.
+- Cookie session memakai `httponly` dan `samesite=Lax`.
+- Halaman terproteksi dikirim dengan header `Cache-Control: no-store` agar tidak bisa dibuka lewat tombol Back setelah logout.
+- Semua query memakai prepared statement, semua output memakai `htmlspecialchars()` (fungsi helper `e()`).
+- File internal (`class`, `module`, `template`, `helpers`, `config.php`) tidak bisa diakses langsung lewat URL.
 
-| Kebutuhan | Keterangan |
-|---|---|
-| Web server dan database lokal | XAMPP (Apache dan MySQL/MariaDB) |
-| Bahasa pemrograman | PHP 8.x dengan ekstensi `mysqli` dan `mysqlnd` |
-| Editor kode | Visual Studio Code |
-| Browser | Google Chrome (atau browser lain) |
-| Version control | Git dan GitHub |
+---
 
-## 3. Cara Menjalankan Aplikasi
+## 2. Struktur Direktori
 
-1. Clone atau salin repository ini ke dalam folder `htdocs` XAMPP, sehingga path-nya menjadi `C:\xampp\htdocs\Lab10Web`.
-2. Jalankan modul **Apache** dan **MySQL** melalui XAMPP Control Panel.
-3. Siapkan database sesuai bagian "Persiapan database" di bawah.
-4. Buka browser dan akses URL berikut:
+```
+lab10_php_oop/
+├── .htaccess
+├── config.php
+├── database.sql
+├── index.php                 # front controller + router (whitelist route)
+├── assets/
+│   ├── css/style.css
+│   └── uploads/
+├── class/
+│   ├── Auth.php              # [BARU] cek login dan role
+│   ├── Database.php          # [DIPERLUAS] findUserByEmail, registerUser, getUsers, getArtikelList
+│   └── Form.php
+├── helpers/
+│   └── functions.php         # e(), url(), redirect(), flash, CSRF, validasi
+├── module/
+│   ├── admin/
+│   │   └── kelola.php        # [BARU] khusus role admin
+│   ├── artikel/              # dari Praktikum 10 (index, tambah, ubah, hapus)
+│   ├── auth/                 # [BARU]
+│   │   ├── register.php
+│   │   ├── login.php
+│   │   └── logout.php
+│   ├── barang/               # dari Praktikum 9/10 (index, tambah, ubah, hapus)
+│   └── dashboard/            # [BARU]
+│       ├── index.php
+│       └── profil.php
+└── template/
+    ├── header.php
+    ├── sidebar.php           # [DIPERBARUI] menu sesuai status login
+    ├── footer.php
+    ├── 403.php
+    └── 404.php
+```
 
-| Bagian | URL |
-|---|---|
-| Latihan 1 (Mobil) | `http://localhost/Lab10Web/latihan1/mobil.php` |
-| Latihan 1 (Mahasiswa) | `http://localhost/Lab10Web/latihan1/mahasiswa.php` |
-| Latihan 2 (Form) | `http://localhost/Lab10Web/latihan2/form_input.php` |
-| Latihan 3 (Tes koneksi) | `http://localhost/Lab10Web/latihan3/tes_koneksi.php` |
-| Latihan 3 (Data user) | `http://localhost/Lab10Web/latihan3/users.php` |
-| Tugas Integrasi (CRUD) | `http://localhost/Lab10Web/lab10_php_oop/` |
+---
 
-> File PHP harus diakses melalui `localhost`, bukan dengan membuka file secara langsung (`file:///`), karena PHP hanya dieksekusi oleh web server.
+## 3. Konfigurasi dan Cara Menjalankan
 
-**Persiapan database:**
+**Kebutuhan:** PHP 8.x, Apache dengan `mod_rewrite` aktif, MySQL/MariaDB (XAMPP).
 
-1. **Latihan 3** memakai database `latihan_oop` dengan tabel `users`. Skema ada di `latihan3/database.sql` dan dijalankan melalui phpMyAdmin (tab SQL). Pengaturan koneksi ada di `latihan3/config.php`.
+1. Salin folder project ke `C:\xampp\htdocs\Lab10Web\lab10_php_oop\`.
+2. Jalankan **Apache** dan **MySQL** dari XAMPP Control Panel.
+3. Buka phpMyAdmin, lalu impor atau jalankan isi `database.sql` (database: `latihan1`).
+4. Cek `config.php`:
+   ```php
+   $config = [
+       "host"     => "localhost",
+       "username" => "root",
+       "password" => "",
+       "db_name"  => "latihan1"
+   ];
+   ```
+5. Cek `.htaccess`, pastikan `RewriteBase` sesuai lokasi folder:
+   ```
+   RewriteBase /Lab10Web/lab10_php_oop/
+   ```
+6. Buka di browser: `http://localhost/Lab10Web/lab10_php_oop/`
+
+`BASE_URL` dihitung otomatis di `index.php`, jadi link dan CSS tidak perlu diubah manual jika nama folder berbeda (cukup sesuaikan `RewriteBase`).
+
+---
+
+## 4. Skema Database
+
+Database: `latihan1`
+
+### Tabel `users` (diperbarui pada Praktikum 11)
+
+| Kolom | Tipe | Keterangan |
+|---|---|---|
+| `id` | INT, PK, AUTO_INCREMENT | |
+| `nama` | VARCHAR(100) | NOT NULL |
+| `email` | VARCHAR(120) | NOT NULL, **UNIQUE** |
+| `password_hash` | VARCHAR(255) | NOT NULL, hasil `password_hash()` |
+| `role` | VARCHAR(20) | NOT NULL, default `'user'` |
+
+Jika tabel `users` sudah ada dan masih kosong:
 
 ```sql
-CREATE DATABASE latihan_oop;
-USE latihan_oop;
-CREATE TABLE users (
+ALTER TABLE users
+    ADD COLUMN password_hash VARCHAR(255) NOT NULL,
+    ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'user';
+```
+
+### Tabel lain
+
+- `data_barang` (`id_barang`, `nama`, `kategori`, `harga_jual`, `harga_beli`, `stok`, `gambar`)
+- `artikel` (`id`, `user_id` FK ke `users.id`, `judul`, `kategori`, `status`, `tag`, `isi`, `created_at`)
+
+### Membuat akun admin uji
+
+Daftar dulu lewat halaman registrasi, lalu ubah role lewat phpMyAdmin:
+
+```sql
+UPDATE users SET role = 'admin' WHERE email = 'admin@example.com';
+```
+
+---
+
+## 5. Daftar Route
+
+URL berbentuk `/{modul}/{halaman}` (contoh: `/auth/login`). Route yang tidak terdaftar menghasilkan **404**.
+
+| Route | Modul | Akses |
+|---|---|---|
+| `/artikel/index` | Daftar artikel (tamu hanya melihat yang berstatus publish) | Publik |
+| `/artikel/tambah` | Tambah artikel | Login |
+| `/artikel/ubah/{id}` | Ubah artikel | Login (penulis/admin) |
+| `/artikel/hapus` | Hapus artikel (POST) | Login (penulis/admin) |
+| `/barang/index` | Daftar barang | Publik |
+| `/barang/tambah` | Tambah barang | Login |
+| `/barang/ubah/{id}` | Ubah barang | Login |
+| `/barang/hapus` | Hapus barang (POST) | Login |
+| `/auth/register` | Registrasi | Publik (login → dialihkan ke dashboard) |
+| `/auth/login` | Login | Publik (login → dialihkan ke dashboard) |
+| `/auth/logout` | Logout (POST + CSRF) | Login |
+| `/dashboard/index` | Dashboard | Login |
+| `/dashboard/profil` | Profil dari session | Login |
+| `/admin/kelola` | Kelola pengguna | Login + role `admin` (selain itu 403) |
+
+---
+
+## 6. Alur Autentikasi
+
+1. Pengguna mengisi form login (email dan password) beserta token CSRF.
+2. Server mencari akun dengan `findUserByEmail()` (prepared statement).
+3. `password_verify()` memeriksa password terhadap `password_hash`.
+4. Jika cocok, `Auth::login()` memanggil `session_regenerate_id(true)` dan menyimpan `id`, `nama`, `email`, `role` ke `$_SESSION["user"]`. Password dan hash tidak disimpan di session.
+5. Pengguna diarahkan ke dashboard. Pada setiap request ke route terproteksi, router memanggil `Auth::requireLogin()` (dan `Auth::hasRole()` untuk route role).
+6. Saat logout, session dikosongkan, cookie session dihapus, dan `session_destroy()` dipanggil.
+
+---
+
+## 7. Pengujian
+
+| No | Skenario | Hasil yang diharapkan | Hasil | Screenshot |
+|---|---|---|---|---|
+| 1 | Akses `/auth/register` | Form registrasi tampil | _(isi)_ | _(isi)_ |
+| 2 | Registrasi data kosong / email tidak valid | Validasi server menolak | _(isi)_ | _(isi)_ |
+| 3 | Password kurang dari 8 karakter | Registrasi ditolak | _(isi)_ | _(isi)_ |
+| 4 | Email sudah digunakan | Pesan "Email sudah terdaftar" | _(isi)_ | _(isi)_ |
+| 5 | Registrasi valid | Data tersimpan, password berupa hash | _(isi)_ | _(isi)_ |
+| 6 | Login password salah | Ditolak dengan pesan umum | _(isi)_ | _(isi)_ |
+| 7 | Login benar | Session dibuat, dashboard terbuka | _(isi)_ | _(isi)_ |
+| 8 | Akses dashboard tanpa login | Dialihkan ke halaman login | _(isi)_ | _(isi)_ |
+| 9 | Refresh dashboard | Status login tetap aktif | _(isi)_ | _(isi)_ |
+| 10 | Logout lalu akses dashboard | Session berakhir, akses ditolak | _(isi)_ | _(isi)_ |
+| 11 | Akses route tak terdaftar | Halaman 404 | _(isi)_ | _(isi)_ |
+| 12 | Role `user` membuka `/admin/kelola` | Ditolak dengan 403 | _(isi)_ | _(isi)_ |
+
+Isi kolom **Hasil** dan tempel screenshot setelah pengujian dilakukan.
+
+### Bukti password di-hash
+
+Kolom `password_hash` pada tabel `users` berisi hash (awalan `$2y$`), bukan password asli.
+
+_(tempel screenshot phpMyAdmin di sini)_
+
+---
+
+## 8. Kendala dan Solusi
+
+**1. Kolom email pada form registrasi tidak ter-style dan label berantakan**
+
+- **Gejala:** kolom Nama dan Password sudah memakai gaya CSS, tetapi kolom Email tampil polos dan label sejajar menyamping.
+- **Penyebab:** browser masih memakai `style.css` versi lama dari cache, sehingga aturan `input[type=email]` dan `.form-auth` belum terbaca.
+- **Solusi:** hard refresh (`Ctrl + F5`), memastikan `style.css` di folder htdocs sudah versi terbaru, dan menambahkan parameter versi pada link CSS di `template/header.php`:
+  ```php
+  <link rel="stylesheet" href="<?= e(url('assets/css/style.css')) ?>?v=<?= filemtime(__DIR__ . '/../assets/css/style.css') ?>">
+  ```
+
+**2.** _(isi kendala kedua dan solusinya, contoh: "Headers already sent", 404 pada route auth karena `RewriteBase`, atau login selalu gagal karena kolom hash)_
+
+---
+
+## 9. Daftar Berkas yang Diubah
+
+| Berkas | Perubahan |
+|---|---|
+| `class/Database.php` | Tambah `findUserByEmail()`, `registerUser()`, `getUsers()`, `getArtikelList()` |
+| `class/Auth.php` | Baru: `check`, `user`, `hasRole`, `login`, `logout`, `requireLogin`, `requireRole` |
+| `index.php` | `session_start()`, memuat `Auth.php`, whitelist route, `protectedRoutes`, `roleRoutes` |
+| `module/auth/*` | Baru: register, login, logout |
+| `module/dashboard/*` | Baru: dashboard dan profil |
+| `module/admin/kelola.php` | Baru: pengelolaan pengguna khusus admin |
+| `template/sidebar.php` | Menu menyesuaikan status login dan role |
+| `helpers/functions.php` | Tambah flash message, CSRF, dan helper validasi |
+| `database.sql` | Skema `users`, `artikel`, `data_barang` |
+
+---
+
+## 10. Kode Program
+
+Berikut isi berkas-berkas yang dibuat atau diubah pada Praktikum 11.
+
+### 10.1 Database.php (diperluas: `findUserByEmail`, `registerUser`, `getUsers`, `getArtikelList`)
+
+`class/Database.php`
+
+```php
+<?php
+// Mode exception: kegagalan koneksi dan query dapat ditangkap dengan try/catch
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+
+class Database
+{
+    protected $conn;
+
+    // Hanya tabel dalam daftar ini yang boleh dipakai method get/insert/update/delete
+    private $allowedTables = ['data_barang', 'users', 'artikel'];
+
+    public function __construct()
+    {
+        require __DIR__ . '/../config.php';
+
+        try {
+            $this->conn = new mysqli(
+                $config["host"],
+                $config["username"],
+                $config["password"],
+                $config["db_name"]
+            );
+            $this->conn->set_charset("utf8mb4");
+        } catch (mysqli_sql_exception $e) {
+            // Detail error hanya dicatat di log
+            error_log($e->getMessage());
+            throw new RuntimeException("Koneksi database gagal.");
+        }
+    }
+
+    // Nama tabel/kolom tidak dapat dijadikan parameter prepared statement,
+    // sehingga harus divalidasi ketat sebelum dimasukkan ke SQL.
+    private function identifier($name)
+    {
+        if (!is_string($name) || !preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $name)) {
+            throw new InvalidArgumentException("Nama tabel/kolom tidak valid.");
+        }
+        return '`' . $name . '`';
+    }
+
+    private function table($table)
+    {
+        if (!in_array($table, $this->allowedTables, true)) {
+            throw new InvalidArgumentException("Tabel tidak diizinkan.");
+        }
+        return $this->identifier($table);
+    }
+
+    // Menentukan tipe bind_param (i, d, s) dari tipe nilai PHP
+    private function types(array $values)
+    {
+        $types = '';
+        foreach ($values as $v) {
+            if (is_int($v)) {
+                $types .= 'i';
+            } elseif (is_float($v)) {
+                $types .= 'd';
+            } else {
+                $types .= 's';
+            }
+        }
+        return $types;
+    }
+
+    // Menjalankan SQL dengan prepared statement. Gunakan tanda ? untuk nilai input.
+    public function query($sql, array $params = [])
+    {
+        $stmt = $this->conn->prepare($sql);
+        if ($params) {
+            $params = array_values($params);
+            $stmt->bind_param($this->types($params), ...$params);
+        }
+        $stmt->execute();
+        return $stmt;
+    }
+
+    // Membaca semua baris dari tabel
+    public function getAll($table, $orderBy, $arah = 'DESC')
+    {
+        $arah = (strtoupper($arah) === 'ASC') ? 'ASC' : 'DESC';
+        $sql = "SELECT * FROM " . $this->table($table)
+            . " ORDER BY " . $this->identifier($orderBy) . " " . $arah;
+        return $this->conn->query($sql)->fetch_all(MYSQLI_ASSOC);
+    }
+
+    // Membaca satu baris berdasarkan kolom, return array atau null
+    public function get($table, $kolom, $nilai)
+    {
+        $sql = "SELECT * FROM " . $this->table($table)
+            . " WHERE " . $this->identifier($kolom) . " = ? LIMIT 1";
+        $row = $this->query($sql, [$nilai])->get_result()->fetch_assoc();
+        return $row ?: null;
+    }
+
+    // Menyimpan data, return id baris baru
+    public function insert($table, array $data)
+    {
+        $kolom = [];
+        foreach (array_keys($data) as $k) {
+            $kolom[] = $this->identifier($k);
+        }
+        $placeholder = implode(', ', array_fill(0, count($data), '?'));
+        $sql = "INSERT INTO " . $this->table($table)
+            . " (" . implode(', ', $kolom) . ") VALUES (" . $placeholder . ")";
+        $this->query($sql, array_values($data));
+        return $this->conn->insert_id;
+    }
+
+    // Mengubah data berdasarkan kolom id
+    public function update($table, array $data, $kolomId, $id)
+    {
+        $set = [];
+        foreach (array_keys($data) as $k) {
+            $set[] = $this->identifier($k) . " = ?";
+        }
+        $sql = "UPDATE " . $this->table($table)
+            . " SET " . implode(', ', $set)
+            . " WHERE " . $this->identifier($kolomId) . " = ?";
+        $params = array_values($data);
+        $params[] = $id;
+        $this->query($sql, $params);
+        return true;
+    }
+
+    // Menghapus data berdasarkan kolom id, return true jika ada baris terhapus
+    public function delete($table, $kolomId, $id)
+    {
+        $sql = "DELETE FROM " . $this->table($table)
+            . " WHERE " . $this->identifier($kolomId) . " = ?";
+        return $this->query($sql, [$id])->affected_rows > 0;
+    }
+
+    // ---------- Autentikasi (Praktikum 11) ----------
+
+    // Mencari pengguna berdasarkan email, return array atau null
+    public function findUserByEmail($email)
+    {
+        $stmt = $this->conn->prepare(
+            "SELECT id, nama, email, password_hash, role
+             FROM users WHERE email = ? LIMIT 1"
+        );
+        $stmt->bind_param("s", $email);
+        $stmt->execute();
+        return $stmt->get_result()->fetch_assoc() ?: null;
+    }
+
+    // Menyimpan pengguna baru. Role selalu "user" dan tidak berasal dari input.
+    public function registerUser($nama, $email, $passwordHash)
+    {
+        $role = "user";
+        $stmt = $this->conn->prepare(
+            "INSERT INTO users (nama, email, password_hash, role)
+             VALUES (?, ?, ?, ?)"
+        );
+        $stmt->bind_param("ssss", $nama, $email, $passwordHash, $role);
+        return $stmt->execute();
+    }
+
+    // Daftar pengguna tanpa password_hash (untuk halaman admin)
+    public function getUsers()
+    {
+        return $this->conn
+            ->query("SELECT id, nama, email, role FROM users ORDER BY id ASC")
+            ->fetch_all(MYSQLI_ASSOC);
+    }
+
+    // ---------- Artikel ----------
+
+    // Daftar artikel beserta nama penulis. Tamu hanya melihat yang berstatus publish.
+    public function getArtikelList($hanyaPublish = true)
+    {
+        $sql = "SELECT a.id, a.user_id, a.judul, a.kategori, a.status, a.tag,
+                       a.isi, a.created_at, u.nama AS penulis
+                FROM artikel a
+                LEFT JOIN users u ON u.id = a.user_id";
+        if ($hanyaPublish) {
+            $sql .= " WHERE a.status = 'publish'";
+        }
+        $sql .= " ORDER BY a.id DESC";
+        return $this->conn->query($sql)->fetch_all(MYSQLI_ASSOC);
+    }
+
+    public function close()
+    {
+        $this->conn->close();
+    }
+}
+```
+
+### 10.2 Auth.php (baru)
+
+`class/Auth.php`
+
+```php
+<?php
+// Memusatkan pemeriksaan status login dan role.
+// Class ini mengasumsikan session sudah dimulai oleh index.php.
+class Auth
+{
+    public static function check()
+    {
+        return isset($_SESSION["user"]);
+    }
+
+    public static function user()
+    {
+        return $_SESSION["user"] ?? null;
+    }
+
+    public static function hasRole($role)
+    {
+        return self::check() && (($_SESSION["user"]["role"] ?? "") === $role);
+    }
+
+    // Membuat session login. Password dan hash tidak disimpan ke session.
+    public static function login(array $user)
+    {
+        session_regenerate_id(true); // mencegah session fixation
+        $_SESSION["user"] = [
+            "id"    => (int) $user["id"],
+            "nama"  => $user["nama"],
+            "email" => $user["email"],
+            "role"  => $user["role"],
+        ];
+    }
+
+    // Menghapus data session, cookie session, dan menghentikan session
+    public static function logout()
+    {
+        $_SESSION = [];
+        if (ini_get("session.use_cookies")) {
+            $params = session_get_cookie_params();
+            setcookie(
+                session_name(), "",
+                time() - 42000,
+                $params["path"], $params["domain"],
+                $params["secure"], $params["httponly"]
+            );
+        }
+        session_destroy();
+    }
+
+    public static function requireLogin()
+    {
+        if (!self::check()) {
+            setFlash('error', 'Silakan login terlebih dahulu.');
+            redirect('auth/login');
+        }
+    }
+
+    public static function requireRole($role)
+    {
+        self::requireLogin();
+        if (!self::hasRole($role)) {
+            http_response_code(403);
+            exit("403 - Anda tidak memiliki hak akses.");
+        }
+    }
+}
+```
+
+### 10.3 index.php (front controller dan router)
+
+`index.php`
+
+```php
+<?php
+// index.php: front controller (gerbang utama) dan router
+session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax']);
+session_start();
+
+define('APP_RUNNING', true);
+define('UPLOAD_DIR', __DIR__ . '/assets/uploads/');
+
+// BASE_URL: lokasi folder project di URL, dipakai untuk link, CSS, dan gambar
+$base = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME']));
+define('BASE_URL', rtrim($base, '/') . '/');
+define('UPLOAD_URL', BASE_URL . 'assets/uploads/');
+
+require_once __DIR__ . '/class/Database.php';
+require_once __DIR__ . '/class/Form.php';
+require_once __DIR__ . '/class/Auth.php';
+require_once __DIR__ . '/helpers/functions.php';
+
+try {
+    $db = new Database();
+} catch (RuntimeException $ex) {
+    http_response_code(500);
+    exit(e($ex->getMessage()));
+}
+
+// Membaca path URL, misalnya /artikel/ubah/5
+$path     = $_SERVER['PATH_INFO'] ?? '';
+$segments = array_values(array_filter(explode('/', trim($path, '/')), 'strlen'));
+
+$module   = $segments[0] ?? 'artikel';
+$page     = $segments[1] ?? 'index';
+$param    = $segments[2] ?? null;
+$routeKey = $module . '/' . $page;
+
+// Whitelist route: hanya route di sini yang boleh diakses.
+// 'param' => true berarti route menerima satu segmen tambahan (id).
+$routes = [
+    'artikel/index'    => ['file' => __DIR__ . '/module/artikel/index.php',   'param' => false],
+    'artikel/tambah'   => ['file' => __DIR__ . '/module/artikel/tambah.php',  'param' => false],
+    'artikel/ubah'     => ['file' => __DIR__ . '/module/artikel/ubah.php',    'param' => true],
+    'artikel/hapus'    => ['file' => __DIR__ . '/module/artikel/hapus.php',   'param' => false],
+    'barang/index'     => ['file' => __DIR__ . '/module/barang/index.php',    'param' => false],
+    'barang/tambah'    => ['file' => __DIR__ . '/module/barang/tambah.php',   'param' => false],
+    'barang/ubah'      => ['file' => __DIR__ . '/module/barang/ubah.php',     'param' => true],
+    'barang/hapus'     => ['file' => __DIR__ . '/module/barang/hapus.php',    'param' => false],
+    'auth/register'    => ['file' => __DIR__ . '/module/auth/register.php',   'param' => false],
+    'auth/login'       => ['file' => __DIR__ . '/module/auth/login.php',      'param' => false],
+    'auth/logout'      => ['file' => __DIR__ . '/module/auth/logout.php',     'param' => false],
+    'dashboard/index'  => ['file' => __DIR__ . '/module/dashboard/index.php', 'param' => false],
+    'dashboard/profil' => ['file' => __DIR__ . '/module/dashboard/profil.php', 'param' => false],
+    'admin/kelola'     => ['file' => __DIR__ . '/module/admin/kelola.php',    'param' => false],
+];
+
+// Route yang mewajibkan login
+$protectedRoutes = [
+    'dashboard/index',
+    'dashboard/profil',
+    'barang/tambah',
+    'barang/ubah',
+    'barang/hapus',
+    'artikel/tambah',
+    'artikel/ubah',
+    'artikel/hapus',
+];
+
+// Route yang mewajibkan role tertentu (otomatis juga mewajibkan login)
+$roleRoutes = [
+    'admin/kelola' => 'admin',
+];
+
+$route = $routes[$routeKey] ?? null;
+$maksSegmen = ($route !== null && $route['param']) ? 3 : 2;
+
+if ($route === null || count($segments) > $maksSegmen) {
+    http_response_code(404);
+    $contentFile = __DIR__ . '/template/404.php';
+    $routeKey = '';
+    $param = null;
+} else {
+    $perluLogin = in_array($routeKey, $protectedRoutes, true) || isset($roleRoutes[$routeKey]);
+
+    if ($perluLogin) {
+        // Halaman terproteksi tidak boleh disimpan cache (mis. tombol Back setelah logout)
+        header('Cache-Control: no-store, no-cache, must-revalidate');
+        Auth::requireLogin();
+    }
+
+    if (isset($roleRoutes[$routeKey]) && !Auth::hasRole($roleRoutes[$routeKey])) {
+        http_response_code(403);
+        $contentFile = __DIR__ . '/template/403.php';
+        $routeKey = '';
+    } else {
+        $contentFile = $route['file'];
+    }
+}
+
+// Konten dijalankan dan ditampung dulu supaya modul masih bisa melakukan
+// redirect (header Location) sebelum ada output yang dikirim.
+ob_start();
+require $contentFile;
+$content = ob_get_clean();
+
+include __DIR__ . '/template/header.php';
+echo $content;
+include __DIR__ . '/template/footer.php';
+```
+
+### 10.4 module/auth/register.php
+
+`module/auth/register.php`
+
+```php
+<?php
+defined('APP_RUNNING') or exit('Akses langsung tidak diizinkan.');
+
+// Pengguna yang sudah login tidak perlu registrasi lagi
+if (Auth::check()) {
+    redirect('dashboard/index');
+}
+
+$pageTitle = 'Registrasi';
+$errors = [];
+$nama = '';
+$email = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $nama       = is_string($_POST['nama'] ?? null) ? trim($_POST['nama']) : '';
+    $email      = is_string($_POST['email'] ?? null) ? trim($_POST['email']) : '';
+    $password   = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
+    $konfirmasi = is_string($_POST['konfirmasi'] ?? null) ? $_POST['konfirmasi'] : '';
+
+    if (!csrfValid()) {
+        $errors[] = 'Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.';
+    } else {
+        if ($nama === '' || mb_strlen($nama) > 100) {
+            $errors[] = 'Nama wajib diisi (maksimal 100 karakter).';
+        }
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 120) {
+            $errors[] = 'Email harus valid (maksimal 120 karakter).';
+        }
+        if (strlen($password) < 8) {
+            $errors[] = 'Password minimal 8 karakter.';
+        } elseif (strlen($password) > 72) {
+            // bcrypt hanya memproses 72 byte pertama
+            $errors[] = 'Password maksimal 72 karakter.';
+        } elseif (!hash_equals($password, $konfirmasi)) {
+            $errors[] = 'Konfirmasi password tidak sama.';
+        }
+
+        if (!$errors) {
+            try {
+                if ($db->findUserByEmail($email)) {
+                    $errors[] = 'Email sudah terdaftar.';
+                } else {
+                    // Password asli tidak pernah disimpan, hanya hash-nya
+                    $hash = password_hash($password, PASSWORD_DEFAULT);
+                    $db->registerUser($nama, $email, $hash);
+                    setFlash('success', 'Registrasi berhasil. Silakan login.');
+                    redirect('auth/login');
+                }
+            } catch (Throwable $ex) {
+                error_log($ex->getMessage());
+                // Kode 1062 = duplicate entry (email sudah ada, mis. dua request bersamaan)
+                $errors[] = ($ex instanceof mysqli_sql_exception && $ex->getCode() === 1062)
+                    ? 'Email sudah terdaftar.'
+                    : 'Terjadi kesalahan pada proses registrasi.';
+            }
+        }
+    }
+}
+?>
+<h2>Registrasi Pengguna</h2>
+<?= renderErrors($errors) ?>
+<form method="post" action="<?= e(url('auth/register')) ?>" class="form-auth">
+    <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
+
+    <label for="nama">Nama</label>
+    <input type="text" id="nama" name="nama" value="<?= e($nama) ?>" required>
+
+    <label for="email">Email</label>
+    <input type="email" id="email" name="email" value="<?= e($email) ?>" required>
+
+    <label for="password">Password</label>
+    <input type="password" id="password" name="password" minlength="8" required>
+
+    <label for="konfirmasi">Konfirmasi Password</label>
+    <input type="password" id="konfirmasi" name="konfirmasi" minlength="8" required>
+
+    <button type="submit">Daftar</button>
+</form>
+<p><a href="<?= e(url('auth/login')) ?>">Sudah punya akun? Login</a></p>
+```
+
+### 10.5 module/auth/login.php
+
+`module/auth/login.php`
+
+```php
+<?php
+defined('APP_RUNNING') or exit('Akses langsung tidak diizinkan.');
+
+if (Auth::check()) {
+    redirect('dashboard/index');
+}
+
+$pageTitle = 'Login';
+$pesan = '';
+$email = '';
+
+// Hash tiruan: password_verify tetap dijalankan walau email tidak ditemukan,
+// agar waktu proses tidak membedakan email terdaftar dan tidak terdaftar.
+$hashTiruan = '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $email    = is_string($_POST['email'] ?? null) ? trim($_POST['email']) : '';
+    $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
+
+    if (!csrfValid()) {
+        $pesan = 'Token keamanan tidak valid. Muat ulang halaman lalu coba lagi.';
+    } else {
+        try {
+            $user  = $db->findUserByEmail($email);
+            $valid = password_verify($password, $user['password_hash'] ?? $hashTiruan);
+
+            if ($user && $valid) {
+                Auth::login($user);
+                setFlash('success', 'Login berhasil. Selamat datang, ' . $user['nama'] . '.');
+                redirect('dashboard/index');
+            }
+            // Pesan umum: tidak membocorkan apakah email terdaftar
+            $pesan = 'Email atau password tidak sesuai.';
+        } catch (Throwable $ex) {
+            error_log($ex->getMessage());
+            $pesan = 'Terjadi kesalahan saat login.';
+        }
+    }
+}
+?>
+<h2>Login</h2>
+<?= renderErrors($pesan !== '' ? [$pesan] : []) ?>
+<form method="post" action="<?= e(url('auth/login')) ?>" class="form-auth">
+    <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
+
+    <label for="email">Email</label>
+    <input type="email" id="email" name="email" value="<?= e($email) ?>" required>
+
+    <label for="password">Password</label>
+    <input type="password" id="password" name="password" required>
+
+    <button type="submit">Login</button>
+</form>
+<p><a href="<?= e(url('auth/register')) ?>">Belum punya akun? Registrasi</a></p>
+```
+
+### 10.6 module/auth/logout.php
+
+`module/auth/logout.php`
+
+```php
+<?php
+defined('APP_RUNNING') or exit('Akses langsung tidak diizinkan.');
+
+// Logout mengubah state, jadi hanya diterima lewat POST dengan token CSRF.
+// Membuka URL ini langsung (GET) tidak mengeluarkan pengguna.
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !csrfValid()) {
+    redirect(Auth::check() ? 'dashboard/index' : 'auth/login');
+}
+
+Auth::logout();
+
+// Mulai session baru (kosong) hanya untuk membawa pesan notifikasi
+session_start();
+session_regenerate_id(true);
+setFlash('success', 'Anda telah logout.');
+redirect('auth/login');
+```
+
+### 10.7 module/dashboard/index.php
+
+`module/dashboard/index.php`
+
+```php
+<?php
+defined('APP_RUNNING') or exit('Akses langsung tidak diizinkan.');
+
+$pageTitle = 'Dashboard';
+$user = Auth::user();
+?>
+<h2>Dashboard</h2>
+<p>Selamat datang, <?= e($user['nama']) ?>.</p>
+<p>Email: <?= e($user['email']) ?></p>
+<p>Role: <?= e($user['role']) ?></p>
+
+<p>
+    <a class="btn-tambah" href="<?= e(url('artikel/tambah')) ?>">Tulis Artikel</a>
+    <a class="btn-tambah" href="<?= e(url('dashboard/profil')) ?>">Lihat Profil</a>
+</p>
+```
+
+### 10.8 module/dashboard/profil.php
+
+`module/dashboard/profil.php`
+
+```php
+<?php
+defined('APP_RUNNING') or exit('Akses langsung tidak diizinkan.');
+
+$pageTitle = 'Profil';
+$user = Auth::user();
+?>
+<h2>Profil Pengguna</h2>
+<dl class="profil">
+    <dt>Nama</dt>
+    <dd><?= e($user['nama']) ?></dd>
+    <dt>Email</dt>
+    <dd><?= e($user['email']) ?></dd>
+    <dt>Role</dt>
+    <dd><?= e($user['role']) ?></dd>
+</dl>
+```
+
+### 10.9 module/admin/kelola.php
+
+`module/admin/kelola.php`
+
+```php
+<?php
+defined('APP_RUNNING') or exit('Akses langsung tidak diizinkan.');
+
+// Pemeriksaan kedua (pertahanan berlapis): router sudah memeriksa role,
+// tetapi modul tetap memastikan sendiri.
+Auth::requireRole('admin');
+
+$pageTitle = 'Kelola Pengguna';
+$users = $db->getUsers();
+?>
+<h2>Kelola Pengguna</h2>
+<p>Hanya pengguna dengan role admin yang dapat membuka halaman ini.</p>
+
+<div class="tabel">
+    <table>
+        <tr>
+            <th>ID</th>
+            <th>Nama</th>
+            <th>Email</th>
+            <th>Role</th>
+        </tr>
+        <?php foreach ($users as $u): ?>
+            <tr>
+                <td><?= (int) $u['id'] ?></td>
+                <td><?= e($u['nama']) ?></td>
+                <td><?= e($u['email']) ?></td>
+                <td><span class="badge"><?= e($u['role']) ?></span></td>
+            </tr>
+        <?php endforeach; ?>
+    </table>
+</div>
+```
+
+### 10.10 template/sidebar.php
+
+`template/sidebar.php`
+
+```php
+<?php defined('APP_RUNNING') or exit('Akses langsung tidak diizinkan.'); ?>
+<nav>
+<?php if (Auth::check()): $pengguna = Auth::user(); ?>
+    <div class="nav-user">
+        <strong><?= e($pengguna['nama']) ?></strong>
+        <small><?= e($pengguna['role']) ?></small>
+    </div>
+    <a href="<?= e(url('dashboard/index')) ?>" class="<?= $routeKey === 'dashboard/index' ? 'active' : '' ?>">Dashboard</a>
+    <a href="<?= e(url('dashboard/profil')) ?>" class="<?= $routeKey === 'dashboard/profil' ? 'active' : '' ?>">Profil</a>
+<?php endif; ?>
+
+    <a href="<?= e(url('artikel/index')) ?>" class="<?= $routeKey === 'artikel/index' ? 'active' : '' ?>">Daftar Artikel</a>
+<?php if (Auth::check()): ?>
+    <a href="<?= e(url('artikel/tambah')) ?>" class="<?= $routeKey === 'artikel/tambah' ? 'active' : '' ?>">Tambah Artikel</a>
+<?php endif; ?>
+
+    <a href="<?= e(url('barang/index')) ?>" class="<?= $routeKey === 'barang/index' ? 'active' : '' ?>">Daftar Barang</a>
+<?php if (Auth::check()): ?>
+    <a href="<?= e(url('barang/tambah')) ?>" class="<?= $routeKey === 'barang/tambah' ? 'active' : '' ?>">Tambah Barang</a>
+<?php endif; ?>
+
+<?php if (Auth::hasRole('admin')): ?>
+    <a href="<?= e(url('admin/kelola')) ?>" class="<?= $routeKey === 'admin/kelola' ? 'active' : '' ?>">Kelola Pengguna</a>
+<?php endif; ?>
+
+<?php if (Auth::check()): ?>
+    <form method="post" action="<?= e(url('auth/logout')) ?>">
+        <input type="hidden" name="csrf" value="<?= e(csrfToken()) ?>">
+        <button type="submit" class="logout">Logout</button>
+    </form>
+<?php else: ?>
+    <a href="<?= e(url('auth/login')) ?>" class="<?= $routeKey === 'auth/login' ? 'active' : '' ?>">Login</a>
+    <a href="<?= e(url('auth/register')) ?>" class="<?= $routeKey === 'auth/register' ? 'active' : '' ?>">Registrasi</a>
+<?php endif; ?>
+</nav>
+```
+
+### 10.11 database.sql
+
+`database.sql`
+
+```sql
+-- Referensi skema database project lab10_php_oop (database: latihan1).
+-- Jalankan hanya bagian yang belum ada. Sesuaikan jika skema lo berbeda.
+CREATE DATABASE IF NOT EXISTS latihan1;
+USE latihan1;
+
+-- Praktikum 9 dan 10: data barang
+CREATE TABLE IF NOT EXISTS data_barang (
+    id_barang INT AUTO_INCREMENT PRIMARY KEY,
+    nama VARCHAR(100) NOT NULL,
+    kategori VARCHAR(50) NOT NULL,
+    harga_jual INT NOT NULL DEFAULT 0,
+    harga_beli INT NOT NULL DEFAULT 0,
+    stok INT NOT NULL DEFAULT 0,
+    gambar VARCHAR(255) NOT NULL DEFAULT ''
+);
+
+-- Praktikum 11: pengguna (autentikasi)
+CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     nama VARCHAR(100) NOT NULL,
-    email VARCHAR(120) NOT NULL UNIQUE
+    email VARCHAR(120) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    role VARCHAR(20) NOT NULL DEFAULT 'user'
 );
+-- Jika tabel users sudah ada (dari Latihan 3) dan masih kosong, gunakan ini:
+-- ALTER TABLE users
+--     ADD COLUMN password_hash VARCHAR(255) NOT NULL,
+--     ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'user';
+
+-- Praktikum 10 (pengayaan) dan 11: artikel
+CREATE TABLE IF NOT EXISTS artikel (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NULL,
+    judul VARCHAR(150) NOT NULL,
+    kategori VARCHAR(50) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'draft',
+    tag VARCHAR(255) NOT NULL DEFAULT '',
+    isi TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_artikel_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+);
+
+-- Menjadikan akun uji sebagai admin (daftar dulu lewat halaman registrasi):
+-- UPDATE users SET role = 'admin' WHERE email = 'admin@example.com';
 ```
 
-2. **Tugas Integrasi** memakai database `latihan1` dengan tabel `data_barang` dari Praktikum 9 (kolom: `id_barang`, `nama`, `kategori`, `harga_jual`, `harga_beli`, `stok`, `gambar`). Pengaturan koneksi ada di `lab10_php_oop/config.php`. Berkas `lab10_php_oop/database.sql` hanya referensi skema jika tabel belum ada.
-3. Salin gambar barang lama (jika ada) ke folder `lab10_php_oop/assets/uploads/`.
-4. Pastikan `mod_rewrite` aktif dan `AllowOverride` mengizinkan `.htaccess` (default XAMPP sudah sesuai). Nilai `RewriteBase` pada `lab10_php_oop/.htaccess` harus sama dengan URL folder project (`/Lab10Web/lab10_php_oop/`).
-
-Sesuaikan `host`, `username`, `password`, dan `db_name` pada `config.php` dengan lingkungan lokal. Kredensial database tidak boleh diunggah ke repository publik.
-
-## 4. Struktur Direktori
-
-```
-Lab10Web/
-├── latihan1/
-│   ├── mobil.php
-│   ├── mahasiswa.php
-│   └── style.css
-├── latihan2/
-│   ├── class/
-│   │   └── Form.php
-│   ├── form_input.php
-│   ├── terima.php
-│   └── style.css
-├── latihan3/
-│   ├── class/
-│   │   ├── Form.php
-│   │   └── Database.php
-│   ├── config.php
-│   ├── database.sql
-│   ├── tes_koneksi.php
-│   ├── users.php
-│   └── style.css
-├── lab10_php_oop/
-│   ├── .htaccess
-│   ├── config.php
-│   ├── database.sql
-│   ├── index.php
-│   ├── class/
-│   │   ├── Database.php
-│   │   └── Form.php
-│   ├── helpers/
-│   │   └── functions.php
-│   ├── module/
-│   │   └── barang/
-│   │       ├── index.php
-│   │       ├── tambah.php
-│   │       ├── ubah.php
-│   │       └── hapus.php
-│   ├── template/
-│   │   ├── header.php
-│   │   ├── sidebar.php
-│   │   ├── footer.php
-│   │   └── 404.php
-│   └── assets/
-│       ├── css/
-│       │   └── style.css
-│       └── uploads/
-└── README.md
-```
-
-Setiap folder latihan dibuat mandiri (memiliki salinan `class/` dan `style.css` sendiri) sehingga dapat dijalankan tanpa bergantung pada folder lain.
-
-Tanggung jawab bagian pada Tugas Integrasi (`lab10_php_oop`):
-
-| Bagian | Tanggung jawab |
-|---|---|
-| `index.php` | Front controller (gerbang utama) dan router |
-| `config.php` | Konfigurasi koneksi database |
-| `class/` | Class library yang digunakan kembali (`Database`, `Form`) |
-| `helpers/` | Function umum: escaping, CSRF, validasi, upload gambar, pesan notifikasi |
-| `module/` | Halaman fitur yang dikelompokkan per modul (`barang`) |
-| `template/` | Komponen layout bersama (header, sidebar, footer, halaman 404) |
-| `.htaccess` | Aturan URL rewrite pada Apache |
-
-## 5. Daftar Rute
-
-Latihan 1, 2, dan 3 belum menggunakan router, sehingga halaman diakses langsung melalui nama file. Router digunakan pada Tugas Integrasi (`lab10_php_oop/index.php`) dengan membaca `PATH_INFO`. Basis URL: `http://localhost/Lab10Web/lab10_php_oop`.
-
-| Rute | File yang dimuat | Metode | Keterangan |
-|---|---|---|---|
-| `/` atau `/barang/index` | `module/barang/index.php` | GET | Daftar barang (rute default) |
-| `/barang/tambah` | `module/barang/tambah.php` | GET, POST | Form dan proses tambah barang |
-| `/barang/ubah/{id}` | `module/barang/ubah.php` | GET, POST | Form dan proses ubah barang |
-| `/barang/hapus` | `module/barang/hapus.php` | POST | Proses hapus barang (hanya POST dengan token CSRF) |
-| *(selain di atas)* | `template/404.php` | | Rute tidak terdaftar, status HTTP 404 |
-
-Alur request: browser mengirim request, Apache menerapkan rewrite melalui `.htaccess` ke `index.php`, router membaca path dan memilih rute, template menyiapkan layout, modul menjalankan fitur, dan class library menyediakan form serta akses database.
-
 ---
 
-## 6. Langkah Praktikum
+## 11. Repository
 
-### Latihan 1: Class dan Object
-
-**Tujuan:** memahami class, object, property, method, constructor, dan visibility.
-
-#### Langkah 1: Membuat folder dan file
-
-Dibuat folder `latihan1` beserta `mobil.php`, `mahasiswa.php`, dan `style.css`.
-
-#### Langkah 2: Praktik class Mobil
-
-Class `Mobil` memiliki property `private` (`warna`, `merk`, `harga`), constructor dengan nilai default, method `gantiWarna()`, dan method `tampilkanInfo()`. Dua object (`$mobilA` dan `$mobilB`) dibuat dengan operator `new`.
-<img width="1222" height="1004" alt="image" src="https://github.com/user-attachments/assets/bed1a2a3-20c2-434d-a457-d4aacbd06f76" />
-
-
-#### Langkah 3: Hasil class Mobil
-
-Perubahan warna pada `$mobilA` tidak memengaruhi `$mobilB`, sehingga keduanya terbukti merupakan object yang berbeda.
-<img width="958" height="953" alt="image" src="https://github.com/user-attachments/assets/c927edc3-5119-4710-87be-d35007cb3675" />
-
-
-#### Langkah 4: Class Mahasiswa
-
-Class `Mahasiswa` memiliki property `nim`, `nama`, dan `programStudi` (semuanya `private`), constructor untuk mengisi ketiganya, method `tampilkanData()`, dan method `ubahProgramStudi()`. Tiga object dibuat dengan data berbeda.
-
-#### Langkah 5: Hasil class Mahasiswa
-
-Setelah program studi object kedua diubah, data object pertama dan ketiga tetap sama sehingga terbukti setiap object bersifat independen.
-
-<img width="934" height="1032" alt="1  Latihan 1 mahasiswa php" src="https://github.com/user-attachments/assets/a88e1573-9554-4139-b393-5ddec19d4794" />
-
-**Pemenuhan kriteria:**
-
-- Class memiliki property, constructor, dan method sesuai ketentuan.
-- Property dibuat `private` sehingga perubahan hanya dilakukan melalui method.
-- Tiga object dengan data berbeda terbukti independen.
-
----
-
-### Latihan 2: Pengembangan Form
-
-**Tujuan:** membuat class library `Form` yang menghasilkan field text, password, textarea, select, radio, dan checkbox.
-
-#### Langkah 1: Membuat folder dan file
-
-#### Langkah 2: Membuat class `Form.php`
-
-Class `Form` menyimpan daftar field melalui method `addField()` dan mencetak form melalui `displayForm()`. Pengembangan yang dilakukan sesuai Latihan 2:
-
-| Kebutuhan | Implementasi |
-|---|---|
-| Field tanggal lahir | Tipe baru `date` (input `type="date"`) |
-| Atribut `required` | Parameter `["required" => true]` pada `addField()` |
-| Nilai default | Parameter `["value" => ...]` untuk text, select, radio, checkbox (array), dan textarea |
-| Tipe tambahan | `hidden` dan `file` (otomatis menambahkan `enctype="multipart/form-data"`) |
-
-Seluruh nilai yang dicetak melalui escaping `htmlspecialchars()`.
-
-<img width="1316" height="1001" alt="image" src="https://github.com/user-attachments/assets/c779c2c2-b18d-4eb9-bd73-e455e61606a5" />
-
-#### Langkah 3: Menggunakan class Form dan halaman penerima
-
-`form_input.php` membuat object `Form` dengan tujuh field. `terima.php` menerima data POST dan menampilkannya kembali dengan escaping HTML. Nilai checkbox yang berupa array digabung dengan `implode()`, sedangkan password tidak ditampilkan.
-
-#### Langkah 4: Pengujian
-
-Pengujian dilakukan pada setiap jenis input, termasuk checkbox yang mengirim lebih dari satu nilai.
-
-<img width="1139" height="1017" alt="3  form input" src="https://github.com/user-attachments/assets/bc11f5b8-c3dd-4fab-aa4e-fae796bf6b3b" />
-
-- Field tanggal lahir, atribut `required`, dan nilai default sudah ditambahkan.
-- Halaman penerima POST menampilkan kembali data dengan escaping HTML.
-- Seluruh jenis input teruji, termasuk checkbox dengan beberapa nilai.
-
----
-
-### Latihan 3: Class Database
-
-**Tujuan:** mengelola koneksi dan operasi database melalui class `Database` dengan prepared statement.
-
-#### Langkah 1: Membuat folder, database, dan tabel
-
-Dibuat folder `latihan3`, lalu database `latihan_oop` dan tabel `users` melalui phpMyAdmin menggunakan `database.sql`.
-
-#### Langkah 2: Konfigurasi dan class `Database`
-
-Konfigurasi koneksi dipisahkan pada `config.php` dan dimuat oleh constructor class `Database`. Method yang dibuat:
-
-| Method | Fungsi |
-|---|---|
-| `__construct()` | Membuka koneksi MySQLi. Kegagalan dicatat ke log dan diubah menjadi `RuntimeException` dengan pesan umum |
-| `getAllUsers()` | Membaca seluruh data user |
-| `insertUser($nama, $email)` | Menyimpan user dengan prepared statement |
-| `deleteUser($id)` | Menghapus user dengan prepared statement |
-| `query($sql)` | Menjalankan query langsung (tidak untuk input pengguna) |
-| `close()` | Menutup koneksi |
-
-<img width="1179" height="991" alt="image" src="https://github.com/user-attachments/assets/be8327b6-3e6c-4aad-8a0e-b669f3ee2c3b" />
-
-#### Langkah 3: Operasi data
-
-`users.php` menampilkan daftar user, form tambah (dibuat dengan class `Form`), dan tombol hapus (form POST dengan token CSRF). Pengujian mencakup tambah data valid, email tidak valid, email duplikat (kolom `email` bersifat `UNIQUE`), dan hapus data.
-
-#### Jawaban butir 6: mengapa input tidak boleh langsung digabungkan ke string SQL
-
-Jika SQL disusun dengan menyambung string, misalnya `"DELETE FROM users WHERE id = '$id'"`, penyerang dapat mengirim nilai `1' OR '1'='1`. Query berubah menjadi `WHERE id = '1' OR '1'='1'` yang bernilai benar untuk semua baris, sehingga seluruh data terhapus. Kerentanan ini disebut SQL injection (CWE-89, kategori Injection pada OWASP Top 10). Pada prepared statement, perintah SQL dan data dikirim terpisah sehingga input selalu diperlakukan sebagai nilai dan tidak pernah sebagai bagian perintah. Pemakaian `bind_param("i", ...)` juga memaksa nilai berupa angka.
-
-**Pemenuhan kriteria:**
-
-- Koneksi berhasil diuji dan kegagalan koneksi ditangani dengan pesan yang aman.
-- Method membaca, menyimpan, dan menghapus data memakai prepared statement.
-- Pesan berhasil atau gagal ditampilkan pada setiap operasi.
-
----
-
-### Tugas Integrasi Utama: CRUD Modular dengan OOP
-
-**Tujuan:** mengimplementasikan konsep OOP dan framework modular pada aplikasi CRUD data barang dari Praktikum 9, dengan hasil akhir memakai class library dan struktur modular.
-
-#### Langkah 1: Membuat struktur direktori
-
-Project dibuat pada folder `lab10_php_oop` dengan direktori `class`, `module`, `template`, `helpers`, dan `assets`. Modul CRUD diberi nama `barang` sesuai domain data.
-
-Pemetaan dari project Praktikum 9:
-
-| Praktikum 9 | Praktikum 10 |
-|---|---|
-| `config/database.php` | `config.php` (dipakai oleh class `Database`) |
-| `modules/barang/list.php`, `add.php`, `edit.php`, `delete.php` | `module/barang/index.php`, `tambah.php`, `ubah.php`, `hapus.php` |
-| `views/header.php`, `footer.php`, `404.php` | `template/header.php`, `sidebar.php`, `footer.php`, `404.php` |
-| `helpers/functions.php` | `helpers/functions.php` (disesuaikan dengan URL baru) |
-| Query MySQLi langsung di setiap modul | Method class `Database` |
-| Form HTML manual | Class `Form` melalui fungsi `formBarang()` |
-| Router `?page=barang/list` | Router `PATH_INFO`, misalnya `/barang/index` |
-
-<img width="1169" height="775" alt="image" src="https://github.com/user-attachments/assets/bee5dc2f-5fff-4def-bf11-99b0096d46f1" />
-
-#### Langkah 2: Memindahkan konfigurasi ke `config.php`
-
-Konfigurasi koneksi (`host`, `username`, `password`, `db_name`) disimpan pada `config.php` dan dibaca oleh constructor class `Database`.
-
-#### Langkah 3: Menempatkan class library di `class/`
-
-`class/Database.php` menyediakan koneksi dan method `query()`, `getAll()`, `get()`, `insert()`, `update()`, dan `delete()` yang seluruhnya memakai prepared statement. Nama tabel dibatasi whitelist (`$allowedTables`) dan nama kolom divalidasi dengan regex, karena nama tabel dan kolom tidak dapat dijadikan parameter prepared statement. `class/Form.php` adalah class `Form` dari Latihan 2 yang ditambah teks bantuan (`help`). Function umum (escaping, CSRF, validasi, upload gambar, pesan notifikasi) berada di `helpers/functions.php`.
-
-#### Langkah 4: Membuat front controller, routing, dan `.htaccess`
-
-`index.php` menjadi gerbang utama. Router membaca `PATH_INFO`, memecahnya menjadi segmen modul, halaman, dan parameter, lalu mencocokkannya dengan whitelist rute. Rute yang tidak terdaftar atau memiliki segmen berlebih menghasilkan status 404. Konten modul ditampung dengan `ob_start()` sebelum template dicetak agar redirect setelah tambah, ubah, dan hapus tetap berfungsi.
-
-`.htaccess` meneruskan URL yang bukan file atau direktori fisik ke `index.php`, dan memblokir akses langsung (403) ke `class/`, `module/`, `template/`, `helpers/`, dan `config.php`.
-
-<img width="1155" height="847" alt="forbiden " src="https://github.com/user-attachments/assets/58ec826c-d50e-499c-bfe3-8e5d9b360141" />
-
-#### Langkah 5: Membuat template
-
-Template terdiri dari `header.php` (dokumen HTML, judul, sidebar, dan pesan notifikasi), `sidebar.php` (menu dengan penanda rute aktif), dan `footer.php`. Seluruh tautan dan aset memakai fungsi `url()` berbasis `BASE_URL` sehingga CSS dan gambar tetap termuat pada URL bertingkat.
-
-#### Langkah 6: Membuat modul CRUD di `module/barang/`
-
-| Modul | Penjelasan |
-|---|---|
-| `index.php` | Membaca data melalui `$db->getAll()` dan menampilkannya dalam tabel |
-| `tambah.php` | Validasi input, unggah gambar, lalu `$db->insert()`. Form dibuat dengan class `Form` |
-| `ubah.php` | Mengambil data melalui `$db->get()`, form terisi nilai lama, lalu `$db->update()`. Gambar lama dihapus jika diganti |
-| `hapus.php` | Hanya menerima POST dengan token CSRF, lalu `$db->delete()` |
-
-#### Langkah 7: Pengujian CRUD
-
-| Pengujian | Hasil yang diharapkan |
-|---|---|
-| Membuka `/lab10_php_oop/` | Daftar barang tampil (rute default) |
-| Upload file bukan gambar | Ditolak dengan pesan error |
-| Ubah barang dan ganti gambar | Data berubah, gambar lama terhapus |
-| Hapus barang | Muncul konfirmasi, data terhapus |
-| Membuka `/admin/rahasia` | Halaman 404 |
-
-<img width="952" height="970" alt="image" src="https://github.com/user-attachments/assets/18444ac8-cffe-4755-a279-dedb2c37155d" />
-
-<img width="943" height="906" alt="image" src="https://github.com/user-attachments/assets/5762ff70-7ccf-4f30-831c-1774782922e1" />
-
-<img width="945" height="956" alt="image" src="https://github.com/user-attachments/assets/7f853460-4f3b-45e6-8095-c2a8adef0f01" />
-
-<img width="1164" height="1037" alt="6  404 not found" src="https://github.com/user-attachments/assets/b17e3533-a547-456c-bfd1-5a0c7d13eb36" />
-
-**Pemenuhan kriteria:**
-
-- Class `Form.php` dan `Database.php` berada di `class/`, dan konfigurasi koneksi dipindahkan ke `config.php`.
-- Form tambah dan ubah dibangun dengan class `Form`, sedangkan seluruh operasi data memakai class `Database`.
-- Halaman CRUD dikelompokkan pada `module/barang/` dan memakai template bersama (header, sidebar, footer).
-- `index.php` berperan sebagai front controller dengan routing whitelist dan halaman 404.
-- `.htaccess` membuat URL tidak perlu menuliskan `index.php`.
-- Seluruh operasi CRUD, navigasi, dan penanganan halaman tidak ditemukan teruji.
-
-**Penyesuaian dari contoh modul dan peningkatan keamanan:**
-
-| Penyesuaian | Alasan |
-|---|---|
-| Constructor `Database` dibungkus `try/catch` | Pada PHP 8.1 ke atas, kegagalan koneksi melempar `mysqli_sql_exception` sehingga pengecekan `connect_error` saja tidak cukup dan pesan error mentah dapat tampil ke pengguna |
-| `Database` generik dengan whitelist tabel dan validasi nama kolom | Nama tabel dan kolom tidak dapat diparameterkan sehingga harus dibatasi |
-| `BASE_URL` dan fungsi `url()` | Pada URL bertingkat (`/barang/ubah/5`), path relatif ke CSS dan gambar akan salah |
-| `ob_start()` pada router | Modul melakukan redirect dengan `header()`, yang gagal jika template sudah mencetak output (*headers already sent*) |
-| Penghapusan lewat form POST dengan token CSRF | Mencegah data terhapus hanya karena URL dibuka |
-| Upload gambar divalidasi (`getimagesize()`, whitelist tipe, batas 2 MB, nama file diacak) | Mencegah unggahan file berbahaya |
-| Seluruh output melalui `e()` | Mencegah XSS |
-| `.htaccess` memblokir akses langsung ke direktori internal | Mencegah eksekusi file di luar router |
-
----
-
-## 7. Kendala dan Cara Mengatasinya
-
-| No | Kendala | Penyebab | Solusi |
-|---|---|---|---|
-| 1 | `Fatal error: Uncaught mysqli_sql_exception` saat koneksi database gagal (Latihan 3) | Pada PHP 8.1 ke atas, `new mysqli()` melempar exception, sedangkan contoh modul hanya memeriksa `connect_error` | Membungkus pembuatan koneksi dengan `try/catch` dan melempar `RuntimeException` dengan pesan umum. Detail error dicatat ke log |
-| 2 | Form ubah tidak menampilkan data lama, dan file gambar tidak terkirim | Class `Form` pada contoh modul belum mendukung nilai awal dan tidak menambahkan `enctype="multipart/form-data"` | Menambah parameter `value` pada `addField()`, tipe `file` dan `hidden`, serta `enctype` otomatis jika ada field `file` |
-| 3 | URL `/barang/index` menghasilkan 404 dari Apache (bukan dari router) | `RewriteBase` tidak sama dengan folder project, atau `mod_rewrite` dan `AllowOverride` belum aktif | Menyesuaikan `RewriteBase` menjadi `/Lab10Web/lab10_php_oop/`, mengaktifkan `mod_rewrite`, memastikan `AllowOverride All`, lalu me-restart Apache |
-
-## 8. Kesimpulan
-
-Pendekatan OOP mengelompokkan data dan perilaku dalam class sehingga kode lebih terorganisasi dan dapat dipakai ulang. Class library `Form` dan `Database` memisahkan pembuatan form dan akses data dari halaman aplikasi, sedangkan front controller dengan routing whitelist memusatkan pengaturan alur permintaan. Pada Tugas Integrasi, aplikasi CRUD dari Praktikum 9 berhasil dipindahkan ke struktur `class`, `module`, dan `template` tanpa mengubah fiturnya, dan penambahan fitur baru cukup dilakukan dengan membuat modul baru serta mendaftarkan rutenya.
+URL repository: _(isi URL repository, branch `praktikum-11`)_
