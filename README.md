@@ -514,20 +514,32 @@ Halaman tambah, ubah, dan hapus data pada modul `barang` dan `artikel` dimasukka
 | 11 | Akses route tak terdaftar | Halaman 404 |
 | 12 | Role `user` membuka `/admin/kelola` | Ditolak dengan 403 |
 
-1. <img width="958" height="850" alt="image" src="https://github.com/user-attachments/assets/7398b709-fe22-44f3-bacb-e9cc1ade0dff" />
-2. <img width="959" height="898" alt="image" src="https://github.com/user-attachments/assets/7261124b-741a-4889-9029-60c554b279cd" />
-3. <img width="959" height="945" alt="image" src="https://github.com/user-attachments/assets/c00fc006-133f-4d79-9b4c-b76a8a04e6c7" />
-4. <img width="956" height="930" alt="image" src="https://github.com/user-attachments/assets/4c314b74-4b3a-4439-aabc-2492e6926806" />
-5. <img width="957" height="895" alt="image" src="https://github.com/user-attachments/assets/9b873cff-1b0b-43bf-9115-2d6f73e84359" />
-6. <img width="959" height="851" alt="image" src="https://github.com/user-attachments/assets/8d46a812-cf12-45dc-b3ac-77917aa7433a" />
-7. <img width="952" height="814" alt="image" src="https://github.com/user-attachments/assets/fdf75ee0-59e6-45eb-9472-3b386649191d" />
-8. <img width="963" height="827" alt="image" src="https://github.com/user-attachments/assets/d3fbb66e-ffec-4669-a30b-5ef5303ef92f" />
-9. <img width="961" height="819" alt="image" src="https://github.com/user-attachments/assets/5559f2e2-4e11-40f5-b5dd-fcf3636be53f" />
-10. <img width="959" height="832" alt="image" src="https://github.com/user-attachments/assets/4d45b2f7-c8f9-4d10-9023-60305906e3c0" />
+1.
+<img width="958" height="850" alt="image" src="https://github.com/user-attachments/assets/7398b709-fe22-44f3-bacb-e9cc1ade0dff" />
+2.
+<img width="959" height="898" alt="image" src="https://github.com/user-attachments/assets/7261124b-741a-4889-9029-60c554b279cd" />
+3.
+<img width="959" height="945" alt="image" src="https://github.com/user-attachments/assets/c00fc006-133f-4d79-9b4c-b76a8a04e6c7" />
+4.
+<img width="956" height="930" alt="image" src="https://github.com/user-attachments/assets/4c314b74-4b3a-4439-aabc-2492e6926806" />
+5.
+<img width="957" height="895" alt="image" src="https://github.com/user-attachments/assets/9b873cff-1b0b-43bf-9115-2d6f73e84359" />
+6.
+<img width="959" height="851" alt="image" src="https://github.com/user-attachments/assets/8d46a812-cf12-45dc-b3ac-77917aa7433a" />
+7.
+<img width="952" height="814" alt="image" src="https://github.com/user-attachments/assets/fdf75ee0-59e6-45eb-9472-3b386649191d" />
+8.
+<img width="963" height="827" alt="image" src="https://github.com/user-attachments/assets/d3fbb66e-ffec-4669-a30b-5ef5303ef92f" />
+9.
+<img width="961" height="819" alt="image" src="https://github.com/user-attachments/assets/5559f2e2-4e11-40f5-b5dd-fcf3636be53f" />
+10.
+<img width="959" height="832" alt="image" src="https://github.com/user-attachments/assets/4d45b2f7-c8f9-4d10-9023-60305906e3c0" />
 <img width="962" height="610" alt="image" src="https://github.com/user-attachments/assets/58cca9e3-c7de-4060-9849-241c6b0f8db6" />
 <img width="955" height="949" alt="image" src="https://github.com/user-attachments/assets/4918b030-bdc9-4802-bd0e-60b00220d828" />
-11. <img width="957" height="752" alt="image" src="https://github.com/user-attachments/assets/f4af809a-827f-4e20-b0c9-ffdb9920a7e8" />
-12. <img width="939" height="886" alt="image" src="https://github.com/user-attachments/assets/13495ebc-e0ff-454c-947d-71961081e426" />
+11.
+<img width="957" height="752" alt="image" src="https://github.com/user-attachments/assets/f4af809a-827f-4e20-b0c9-ffdb9920a7e8" />
+12.
+<img width="939" height="886" alt="image" src="https://github.com/user-attachments/assets/13495ebc-e0ff-454c-947d-71961081e426" />
 
 
 #### Jawaban pertanyaan pemahaman
