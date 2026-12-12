@@ -586,7 +586,6 @@ Halaman tambah, ubah, dan hapus data pada modul `barang` dan `artikel` dimasukka
 | 2 | Form ubah tidak menampilkan data lama, dan file gambar tidak terkirim | Class `Form` pada contoh modul belum mendukung nilai awal dan tidak menambahkan `enctype="multipart/form-data"` | Menambah parameter `value` pada `addField()`, tipe `file` dan `hidden`, serta `enctype` otomatis jika ada field `file` |
 | 3 | URL `/barang/index` menghasilkan 404 dari Apache (bukan dari router) | `RewriteBase` tidak sama dengan folder project, atau `mod_rewrite` dan `AllowOverride` belum aktif | Menyesuaikan `RewriteBase` menjadi `/Lab10Web/lab10_php_oop/`, mengaktifkan `mod_rewrite`, memastikan `AllowOverride All`, lalu me-restart Apache |
 | 4 | Kolom email pada form registrasi tidak ter-style dan label berantakan (Praktikum 11) | Browser masih memakai `style.css` versi lama dari cache sehingga aturan `input[type=email]` dan `.form-auth` belum terbaca | Hard refresh (`Ctrl + F5`), memastikan `style.css` di folder htdocs sudah versi terbaru, dan menambahkan parameter versi pada link CSS di `template/header.php` (`?v=<?= filemtime(...) ?>`) |
-| 5 | _(isi kendala Praktikum 11 yang kamu alami, contoh: headers already sent, session tidak bertahan, login selalu gagal)_ | _(isi penyebab)_ | _(isi solusi)_ |
 
 ## 8. Kesimpulan
 
