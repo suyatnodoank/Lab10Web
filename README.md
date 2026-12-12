@@ -1,4 +1,4 @@
-<img width="958" height="850" alt="image" src="https://github.com/user-attachments/assets/44066356-60ee-4fac-b078-198f58a33902" /># Lab10Web: Praktikum 10 (PHP OOP dan Framework Modular) dan Praktikum 11 (Autentikasi dan Manajemen Sesi PHP)
+# Lab10Web: Praktikum 10 (PHP OOP dan Framework Modular) dan Praktikum 11 (Autentikasi dan Manajemen Sesi PHP)
 
 **Mata Kuliah:** Pemrograman Web
 
