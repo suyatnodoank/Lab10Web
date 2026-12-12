@@ -1,4 +1,4 @@
-# Lab10Web: Praktikum 10 (PHP OOP dan Framework Modular) dan Praktikum 11 (Autentikasi dan Manajemen Sesi PHP)
+<img width="958" height="850" alt="image" src="https://github.com/user-attachments/assets/44066356-60ee-4fac-b078-198f58a33902" /># Lab10Web: Praktikum 10 (PHP OOP dan Framework Modular) dan Praktikum 11 (Autentikasi dan Manajemen Sesi PHP)
 
 **Mata Kuliah:** Pemrograman Web
 
@@ -7,6 +7,7 @@
 **NIM:** 312510129
 
 **Kelas:** I253C
+
 ---
 
 ## 1. Tujuan Project
@@ -418,7 +419,8 @@ Template terdiri dari `header.php` (dokumen HTML, judul, sidebar, dan pesan noti
 
 Tabel `users` diperbarui dengan kolom `password_hash` (VARCHAR 255) dan `role` (VARCHAR 20, default `user`). Kolom `email` bersifat UNIQUE. Tabel `artikel` ditambahkan dengan kolom `user_id` yang berelasi ke `users.id` sehingga setiap artikel memiliki penulis. Skema lengkap ada pada `lab10_php_oop/database.sql`.
 
-_(tempel screenshot struktur tabel `users` di phpMyAdmin)_
+<img width="958" height="903" alt="image" src="https://github.com/user-attachments/assets/37a0a979-6401-4756-ae1d-80a8f3e4182e" />
+
 
 #### Langkah 2: Memperluas class `Database`
 
@@ -458,19 +460,28 @@ Router memeriksa akses di sisi server sebelum modul dijalankan. Route terproteks
 
 `module/auth/register.php` menerima nama, email, password, dan konfirmasi password. Validasi dilakukan di server: nama wajib diisi, email valid, password 8 sampai 72 karakter, dan konfirmasi harus sama. Email yang sudah terdaftar ditolak (diperiksa dengan `findUserByEmail()` dan dijaga lagi oleh indeks UNIQUE). Password disimpan sebagai hasil `password_hash()`, dan role selalu `user` karena tidak ada pilihan role pada form.
 
-_(tempel screenshot halaman registrasi)_
+<img width="960" height="941" alt="image" src="https://github.com/user-attachments/assets/767ee4ee-b060-48b5-bd15-e98f79d85cee" />
+
 
 #### Langkah 6: Modul login
 
 `module/auth/login.php` mengambil user berdasarkan email lalu memeriksa password dengan `password_verify()`. Jika benar, `Auth::login()` membuat session dan pengguna diarahkan ke dashboard. Pesan gagal dibuat umum ("Email atau password tidak sesuai.") agar tidak membocorkan apakah email terdaftar. `password_verify()` tetap dijalankan terhadap hash tiruan saat email tidak ditemukan supaya waktu proses tidak membedakan email terdaftar dan tidak terdaftar.
 
-_(tempel screenshot halaman login dan pesan gagal login)_
+<img width="962" height="965" alt="image" src="https://github.com/user-attachments/assets/8ad5e90f-2710-471f-9142-b554cf7e3f3a" />
+
+
+<img width="957" height="995" alt="image" src="https://github.com/user-attachments/assets/029e4c23-3c2a-4281-aec5-31869ff407d1" />
+
 
 #### Langkah 7: Dashboard, profil, dan logout
 
 `module/dashboard/index.php` menampilkan nama, email, dan role dari session. `module/dashboard/profil.php` menampilkan data profil yang sama dalam bentuk daftar. Keduanya masuk `$protectedRoutes`. `module/auth/logout.php` hanya menerima POST dengan token CSRF, lalu memanggil `Auth::logout()` (session dikosongkan, cookie dihapus, session dihancurkan) dan mengarahkan ke halaman login dengan pesan "Anda telah logout."
 
-_(tempel screenshot dashboard dan profil)_
+<img width="961" height="976" alt="image" src="https://github.com/user-attachments/assets/6200372f-274a-4db8-99ad-9380b4c9678c" />
+<img width="953" height="898" alt="image" src="https://github.com/user-attachments/assets/9afcb8ab-a6ce-430e-b639-43031f82e86b" />
+<img width="960" height="877" alt="image" src="https://github.com/user-attachments/assets/effed6e5-dc16-47a1-85e2-6254d5281f59" />
+
+
 
 #### Langkah 8: Menyesuaikan navigasi template
 
@@ -480,7 +491,7 @@ _(tempel screenshot dashboard dan profil)_
 
 Route `admin/kelola` didaftarkan ke whitelist dan `$roleRoutes`. Modulnya memanggil `Auth::requireRole('admin')` sekali lagi sebagai pemeriksaan kedua (pertahanan berlapis). Role akun uji diatur lewat phpMyAdmin dan tidak ada pilihan admin pada form registrasi publik.
 
-_(tempel screenshot halaman Kelola Pengguna sebagai admin dan halaman 403 sebagai user biasa)_
+<img width="939" height="886" alt="image" src="https://github.com/user-attachments/assets/13495ebc-e0ff-454c-947d-71961081e426" />
 
 #### Langkah 10: Integrasi dengan modul yang sudah ada
 
@@ -503,11 +514,21 @@ Halaman tambah, ubah, dan hapus data pada modul `barang` dan `artikel` dimasukka
 | 11 | Akses route tak terdaftar | Halaman 404 |
 | 12 | Role `user` membuka `/admin/kelola` | Ditolak dengan 403 |
 
-_(tempel screenshot untuk skenario 1 sampai 12)_
+1. <img width="958" height="850" alt="image" src="https://github.com/user-attachments/assets/7398b709-fe22-44f3-bacb-e9cc1ade0dff" />
+2. <img width="959" height="898" alt="image" src="https://github.com/user-attachments/assets/7261124b-741a-4889-9029-60c554b279cd" />
+3. <img width="959" height="945" alt="image" src="https://github.com/user-attachments/assets/c00fc006-133f-4d79-9b4c-b76a8a04e6c7" />
+4. <img width="956" height="930" alt="image" src="https://github.com/user-attachments/assets/4c314b74-4b3a-4439-aabc-2492e6926806" />
+5. <img width="957" height="895" alt="image" src="https://github.com/user-attachments/assets/9b873cff-1b0b-43bf-9115-2d6f73e84359" />
+6. <img width="959" height="851" alt="image" src="https://github.com/user-attachments/assets/8d46a812-cf12-45dc-b3ac-77917aa7433a" />
+7. <img width="952" height="814" alt="image" src="https://github.com/user-attachments/assets/fdf75ee0-59e6-45eb-9472-3b386649191d" />
+8. <img width="963" height="827" alt="image" src="https://github.com/user-attachments/assets/d3fbb66e-ffec-4669-a30b-5ef5303ef92f" />
+9. <img width="961" height="819" alt="image" src="https://github.com/user-attachments/assets/5559f2e2-4e11-40f5-b5dd-fcf3636be53f" />
+10. <img width="959" height="832" alt="image" src="https://github.com/user-attachments/assets/4d45b2f7-c8f9-4d10-9023-60305906e3c0" />
+<img width="962" height="610" alt="image" src="https://github.com/user-attachments/assets/58cca9e3-c7de-4060-9849-241c6b0f8db6" />
+<img width="955" height="949" alt="image" src="https://github.com/user-attachments/assets/4918b030-bdc9-4802-bd0e-60b00220d828" />
+11. <img width="957" height="752" alt="image" src="https://github.com/user-attachments/assets/f4af809a-827f-4e20-b0c9-ffdb9920a7e8" />
+12. <img width="939" height="886" alt="image" src="https://github.com/user-attachments/assets/13495ebc-e0ff-454c-947d-71961081e426" />
 
-**Bukti password di-hash:** kolom `password_hash` pada tabel `users` berisi hash berawalan `$2y$`, bukan password asli.
-
-_(tempel screenshot isi tabel `users` di phpMyAdmin)_
 
 #### Jawaban pertanyaan pemahaman
 
