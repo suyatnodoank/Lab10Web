@@ -187,3 +187,108 @@ function formBarang($action, $tombol, array $nilai, $gambarSaatIni = null)
     $form->addField("file_gambar", "File Gambar", "file", [], ["help" => $bantuan]);
     return $form;
 }
+
+/* ---------- Artikel (Praktikum 11) ---------- */
+
+function daftarKategoriArtikel()
+{
+    return ['Teknologi', 'Pemrograman', 'Keamanan', 'Umum'];
+}
+
+function daftarTagArtikel()
+{
+    return ['PHP', 'MySQL', 'OOP', 'Keamanan', 'Web'];
+}
+
+function daftarStatusArtikel()
+{
+    return ['draft' => 'Draft', 'publish' => 'Publish'];
+}
+
+function ringkasTeks($teks, $batas = 120)
+{
+    $teks = (string) $teks;
+    if (mb_strlen($teks) <= $batas) {
+        return $teks;
+    }
+    return rtrim(mb_substr($teks, 0, $batas)) . '...';
+}
+
+// Return: [data_bersih, daftar_error]
+function validasiArtikel(array $input)
+{
+    $errors = [];
+    $ambil  = function ($k) use ($input) {
+        return is_string($input[$k] ?? null) ? trim($input[$k]) : '';
+    };
+
+    $judul    = $ambil('judul');
+    $kategori = $ambil('kategori');
+    $status   = $ambil('status');
+    $isi      = $ambil('isi');
+
+    // Tag berasal dari checkbox (array); nilai di luar daftar diabaikan
+    $tag = [];
+    $tagInput = (isset($input['tag']) && is_array($input['tag'])) ? $input['tag'] : [];
+    foreach ($tagInput as $t) {
+        if (is_string($t) && in_array($t, daftarTagArtikel(), true) && !in_array($t, $tag, true)) {
+            $tag[] = $t;
+        }
+    }
+
+    if ($judul === '' || mb_strlen($judul) > 150) {
+        $errors[] = 'Judul wajib diisi (maksimal 150 karakter).';
+    }
+    if (!in_array($kategori, daftarKategoriArtikel(), true)) {
+        $errors[] = 'Kategori tidak valid.';
+    }
+    if (!array_key_exists($status, daftarStatusArtikel())) {
+        $errors[] = 'Status harus dipilih.';
+    }
+    if (mb_strlen($isi) < 10 || mb_strlen($isi) > 10000) {
+        $errors[] = 'Isi artikel wajib diisi (10 sampai 10.000 karakter).';
+    }
+
+    $data = [
+        'judul'    => $judul,
+        'kategori' => $kategori,
+        'status'   => $status,
+        'tag'      => implode(',', $tag),
+        'isi'      => $isi,
+    ];
+    return [$data, $errors];
+}
+
+// Hanya penulis artikel atau admin yang boleh mengubah/menghapus
+function bolehKelolaArtikel(array $artikel)
+{
+    if (!Auth::check()) {
+        return false;
+    }
+    if (Auth::hasRole('admin')) {
+        return true;
+    }
+    return $artikel['user_id'] !== null
+        && (int) $artikel['user_id'] === (int) Auth::user()['id'];
+}
+
+function formArtikel($action, $tombol, array $nilai)
+{
+    $kategori = [];
+    foreach (daftarKategoriArtikel() as $k) {
+        $kategori[$k] = $k;
+    }
+    $tag = [];
+    foreach (daftarTagArtikel() as $t) {
+        $tag[$t] = $t;
+    }
+
+    $form = new Form($action, $tombol);
+    $form->addField("csrf", "", "hidden", [], ["value" => csrfToken()]);
+    $form->addField("judul", "Judul", "text", [], ["required" => true, "value" => $nilai["judul"]]);
+    $form->addField("kategori", "Kategori", "select", $kategori, ["value" => $nilai["kategori"]]);
+    $form->addField("status", "Status", "radio", daftarStatusArtikel(), ["required" => true, "value" => $nilai["status"]]);
+    $form->addField("tag", "Tag", "checkbox", $tag, ["value" => $nilai["tag"]]);
+    $form->addField("isi", "Isi", "textarea", [], ["required" => true, "value" => $nilai["isi"]]);
+    return $form;
+}

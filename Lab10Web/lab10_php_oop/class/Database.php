@@ -7,7 +7,7 @@ class Database
     protected $conn;
 
     // Hanya tabel dalam daftar ini yang boleh dipakai method get/insert/update/delete
-    private $allowedTables = ['data_barang'];
+    private $allowedTables = ['data_barang', 'users', 'artikel'];
 
     public function __construct()
     {
@@ -128,6 +128,56 @@ class Database
         $sql = "DELETE FROM " . $this->table($table)
             . " WHERE " . $this->identifier($kolomId) . " = ?";
         return $this->query($sql, [$id])->affected_rows > 0;
+    }
+
+    // ---------- Autentikasi (Praktikum 11) ----------
+
+    // Mencari pengguna berdasarkan email, return array atau null
+    public function findUserByEmail($email)
+    {
+        $stmt = $this->conn->prepare(
+            "SELECT id, nama, email, password_hash, role
+             FROM users WHERE email = ? LIMIT 1"
+        );
+        $stmt->bind_param("s", $email);
+        $stmt->execute();
+        return $stmt->get_result()->fetch_assoc() ?: null;
+    }
+
+    // Menyimpan pengguna baru. Role selalu "user" dan tidak berasal dari input.
+    public function registerUser($nama, $email, $passwordHash)
+    {
+        $role = "user";
+        $stmt = $this->conn->prepare(
+            "INSERT INTO users (nama, email, password_hash, role)
+             VALUES (?, ?, ?, ?)"
+        );
+        $stmt->bind_param("ssss", $nama, $email, $passwordHash, $role);
+        return $stmt->execute();
+    }
+
+    // Daftar pengguna tanpa password_hash (untuk halaman admin)
+    public function getUsers()
+    {
+        return $this->conn
+            ->query("SELECT id, nama, email, role FROM users ORDER BY id ASC")
+            ->fetch_all(MYSQLI_ASSOC);
+    }
+
+    // ---------- Artikel ----------
+
+    // Daftar artikel beserta nama penulis. Tamu hanya melihat yang berstatus publish.
+    public function getArtikelList($hanyaPublish = true)
+    {
+        $sql = "SELECT a.id, a.user_id, a.judul, a.kategori, a.status, a.tag,
+                       a.isi, a.created_at, u.nama AS penulis
+                FROM artikel a
+                LEFT JOIN users u ON u.id = a.user_id";
+        if ($hanyaPublish) {
+            $sql .= " WHERE a.status = 'publish'";
+        }
+        $sql .= " ORDER BY a.id DESC";
+        return $this->conn->query($sql)->fetch_all(MYSQLI_ASSOC);
     }
 
     public function close()
