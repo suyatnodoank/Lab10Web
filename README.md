@@ -1,4 +1,4 @@
-# Lab10Web: Praktikum 10 PHP OOP dan Framework Modular
+# Lab10Web: Praktikum 12 Integrasi API dan Web Dinamis
 
 **Mata Kuliah:** Pemrograman Web
 
@@ -7,353 +7,304 @@
 **NIM:** 312510129
 
 **Kelas:** I253C
+
 ---
 
 ## 1. Tujuan Project
 
-Repository ini berisi hasil Praktikum 10 (PHP OOP dan Framework Modular). Tujuannya adalah menerapkan konsep pemrograman berorientasi objek pada PHP dan menyusun aplikasi dengan struktur modular, meliputi:
+Praktikum 12 melanjutkan project `lab10_php_oop` dari Praktikum 10 dan 11 (class library, routing, modul, template, login, dan session). Tujuan yang dicapai:
 
-1. Class dan object, termasuk property, method, constructor, dan visibility.
-2. Class library `Form` untuk membuat form secara dinamis.
-3. Class library `Database` berbasis MySQLi dengan prepared statement.
-4. Struktur direktori modular dengan front controller, routing whitelist, halaman 404, dan URL rewrite melalui `.htaccess`.
-5. Refactoring aplikasi CRUD (data barang) dari Praktikum 9 menggunakan class `Form` dan `Database`.
+1. Memahami API, REST, endpoint, request, response, dan JSON.
+2. Membangun endpoint REST `api/artikel.php` yang menghasilkan JSON murni dengan status HTTP yang sesuai.
+3. Mengambil dan menampilkan data dengan Fetch API tanpa memuat ulang halaman.
+4. Mengirim data dari browser dengan method POST, serta mengubah (PUT, PATCH) dan menghapus (DELETE) data sebagai pengayaan.
+5. Menerapkan validasi server, autentikasi session, otorisasi, dan perlindungan CSRF pada endpoint yang mengubah data.
 
 ## 2. Kebutuhan Perangkat
 
 | Kebutuhan | Keterangan |
 |---|---|
 | Web server dan database lokal | XAMPP (Apache dan MySQL/MariaDB) |
-| Bahasa pemrograman | PHP 8.x dengan ekstensi `mysqli` dan `mysqlnd` |
+| Bahasa pemrograman | PHP 8.x dengan ekstensi `mysqli` dan `mysqlnd`, serta JavaScript (Fetch API) |
 | Editor kode | Visual Studio Code |
-| Browser | Google Chrome (atau browser lain) |
+| Browser | Google Chrome dengan DevTools (tab Network dan Console) |
+| Alat uji opsional | Postman atau Thunder Client |
 | Version control | Git dan GitHub |
 
 ## 3. Cara Menjalankan Aplikasi
 
-1. Clone atau salin repository ini ke dalam folder `htdocs` XAMPP, sehingga path-nya menjadi `C:\xampp\htdocs\Lab10Web`.
-2. Jalankan modul **Apache** dan **MySQL** melalui XAMPP Control Panel.
-3. Siapkan database sesuai bagian "Persiapan database" di bawah.
-4. Buka browser dan akses URL berikut:
+1. Salin atau clone repository ke `C:\xampp\htdocs\Lab10Web`.
+2. Jalankan **Apache** dan **MySQL** melalui XAMPP Control Panel.
+3. Pastikan database `latihan1` memiliki tabel `data_barang`, `users`, dan `artikel` (skema ada di `lab10_php_oop/database.sql`, tidak ada perubahan skema pada Praktikum 12).
+4. Daftar dan login melalui halaman registrasi, karena endpoint yang mengubah data memerlukan login.
+5. Buka alamat berikut:
 
 | Bagian | URL |
 |---|---|
-| Latihan 1 (Mobil) | `http://localhost/Lab10Web/latihan1/mobil.php` |
-| Latihan 1 (Mahasiswa) | `http://localhost/Lab10Web/latihan1/mahasiswa.php` |
-| Latihan 2 (Form) | `http://localhost/Lab10Web/latihan2/form_input.php` |
-| Latihan 3 (Tes koneksi) | `http://localhost/Lab10Web/latihan3/tes_koneksi.php` |
-| Latihan 3 (Data user) | `http://localhost/Lab10Web/latihan3/users.php` |
-| Tugas Integrasi (CRUD) | `http://localhost/Lab10Web/lab10_php_oop/` |
+| Aplikasi (Praktikum 10 dan 11) | `http://localhost/Lab10Web/lab10_php_oop/` |
+| Halaman demo Fetch | `http://localhost/Lab10Web/lab10_php_oop/artikel/api-demo` |
+| Endpoint API (GET daftar artikel) | `http://localhost/Lab10Web/lab10_php_oop/api/artikel.php` |
 
-> File PHP harus diakses melalui `localhost`, bukan dengan membuka file secara langsung (`file:///`), karena PHP hanya dieksekusi oleh web server.
-
-**Persiapan database:**
-
-1. **Latihan 3** memakai database `latihan_oop` dengan tabel `users`. Skema ada di `latihan3/database.sql` dan dijalankan melalui phpMyAdmin (tab SQL). Pengaturan koneksi ada di `latihan3/config.php`.
-
-```sql
-CREATE DATABASE latihan_oop;
-USE latihan_oop;
-CREATE TABLE users (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    nama VARCHAR(100) NOT NULL,
-    email VARCHAR(120) NOT NULL UNIQUE
-);
-```
-
-2. **Tugas Integrasi** memakai database `latihan1` dengan tabel `data_barang` dari Praktikum 9 (kolom: `id_barang`, `nama`, `kategori`, `harga_jual`, `harga_beli`, `stok`, `gambar`). Pengaturan koneksi ada di `lab10_php_oop/config.php`. Berkas `lab10_php_oop/database.sql` hanya referensi skema jika tabel belum ada.
-3. Salin gambar barang lama (jika ada) ke folder `lab10_php_oop/assets/uploads/`.
-4. Pastikan `mod_rewrite` aktif dan `AllowOverride` mengizinkan `.htaccess` (default XAMPP sudah sesuai). Nilai `RewriteBase` pada `lab10_php_oop/.htaccess` harus sama dengan URL folder project (`/Lab10Web/lab10_php_oop/`).
-
-Sesuaikan `host`, `username`, `password`, dan `db_name` pada `config.php` dengan lingkungan lokal. Kredensial database tidak boleh diunggah ke repository publik.
+Jika tampilan atau perilaku JavaScript tidak berubah setelah file diganti, muat ulang dengan **Ctrl + F5** karena browser dapat menyimpan cache.
 
 ## 4. Struktur Direktori
 
 ```
 Lab10Web/
-├── latihan1/
-│   ├── mobil.php
-│   ├── mahasiswa.php
-│   └── style.css
-├── latihan2/
-│   ├── class/
-│   │   └── Form.php
-│   ├── form_input.php
-│   ├── terima.php
-│   └── style.css
-├── latihan3/
-│   ├── class/
-│   │   ├── Form.php
-│   │   └── Database.php
-│   ├── config.php
-│   ├── database.sql
-│   ├── tes_koneksi.php
-│   ├── users.php
-│   └── style.css
-├── lab10_php_oop/
-│   ├── .htaccess
-│   ├── config.php
-│   ├── database.sql
-│   ├── index.php
-│   ├── class/
-│   │   ├── Database.php
-│   │   └── Form.php
-│   ├── helpers/
-│   │   └── functions.php
-│   ├── module/
-│   │   └── barang/
-│   │       ├── index.php
-│   │       ├── tambah.php
-│   │       ├── ubah.php
-│   │       └── hapus.php
-│   ├── template/
-│   │   ├── header.php
-│   │   ├── sidebar.php
-│   │   ├── footer.php
-│   │   └── 404.php
-│   └── assets/
-│       ├── css/
-│       │   └── style.css
-│       └── uploads/
-└── README.md
+├── README.md
+└── lab10_php_oop/
+    ├── .htaccess
+    ├── config.php
+    ├── database.sql
+    ├── index.php                    [UBAH] route artikel/api-demo
+    ├── api/
+    │   └── artikel.php              [BARU] endpoint REST
+    ├── assets/
+    │   ├── css/style.css            [UBAH] gaya halaman demo
+    │   ├── js/
+    │   │   └── artikel-api.js       [BARU] Fetch (GET, POST, PUT, DELETE)
+    │   └── uploads/
+    ├── class/
+    │   ├── Auth.php
+    │   ├── Database.php             [UBAH] + getArtikelDetail()
+    │   └── Form.php
+    ├── helpers/
+    │   └── functions.php            [UBAH] + csrfValidHeader()
+    ├── module/
+    │   ├── admin/
+    │   ├── artikel/
+    │   │   ├── api-demo.php         [BARU] halaman pemanggil API
+    │   │   └── (index, tambah, ubah, hapus dari Praktikum 11)
+    │   ├── auth/
+    │   ├── barang/
+    │   └── dashboard/
+    └── template/
+        └── sidebar.php              [UBAH] menu "Artikel (API)"
 ```
 
-Setiap folder latihan dibuat mandiri (memiliki salinan `class/` dan `style.css` sendiri) sehingga dapat dijalankan tanpa bergantung pada folder lain.
+Endpoint API dibuat sebagai file PHP mandiri yang mengirim JSON murni (tanpa header dan footer HTML), terpisah dari router `index.php`. Berkas `.htaccess` tidak mengalihkan `api/artikel.php` karena file tersebut ada secara fisik.
 
-Tanggung jawab bagian pada Tugas Integrasi (`lab10_php_oop`):
+## 5. Daftar Rute dan Endpoint
 
-| Bagian | Tanggung jawab |
-|---|---|
-| `index.php` | Front controller (gerbang utama) dan router |
-| `config.php` | Konfigurasi koneksi database |
-| `class/` | Class library yang digunakan kembali (`Database`, `Form`) |
-| `helpers/` | Function umum: escaping, CSRF, validasi, upload gambar, pesan notifikasi |
-| `module/` | Halaman fitur yang dikelompokkan per modul (`barang`) |
-| `template/` | Komponen layout bersama (header, sidebar, footer, halaman 404) |
-| `.htaccess` | Aturan URL rewrite pada Apache |
+**Rute halaman baru** (basis `http://localhost/Lab10Web/lab10_php_oop`):
 
-## 5. Daftar Rute
-
-Latihan 1, 2, dan 3 belum menggunakan router, sehingga halaman diakses langsung melalui nama file. Router digunakan pada Tugas Integrasi (`lab10_php_oop/index.php`) dengan membaca `PATH_INFO`. Basis URL: `http://localhost/Lab10Web/lab10_php_oop`.
-
-| Rute | File yang dimuat | Metode | Keterangan |
+| Rute | File | Metode | Akses |
 |---|---|---|---|
-| `/` atau `/barang/index` | `module/barang/index.php` | GET | Daftar barang (rute default) |
-| `/barang/tambah` | `module/barang/tambah.php` | GET, POST | Form dan proses tambah barang |
-| `/barang/ubah/{id}` | `module/barang/ubah.php` | GET, POST | Form dan proses ubah barang |
-| `/barang/hapus` | `module/barang/hapus.php` | POST | Proses hapus barang (hanya POST dengan token CSRF) |
-| *(selain di atas)* | `template/404.php` | | Rute tidak terdaftar, status HTTP 404 |
+| `/artikel/api-demo` | `module/artikel/api-demo.php` | GET | Publik |
 
-Alur request: browser mengirim request, Apache menerapkan rewrite melalui `.htaccess` ke `index.php`, router membaca path dan memilih rute, template menyiapkan layout, modul menjalankan fitur, dan class library menyediakan form serta akses database.
+**Endpoint API** (`/api/artikel.php`):
+
+| Method | URL | Autentikasi | Body | Status sukses | Fungsi |
+|---|---|---|---|---|---|
+| GET | `/api/artikel.php` | Publik (tamu hanya melihat artikel `publish`) | - | 200 | Daftar artikel |
+| GET | `/api/artikel.php?id=5` | Publik (sama seperti di atas) | - | 200 | Satu artikel |
+| POST | `/api/artikel.php` | Login dan token CSRF | JSON | 201 | Membuat artikel |
+| PUT | `/api/artikel.php?id=5` | Login, penulis atau admin, token CSRF | JSON lengkap | 200 | Mengganti artikel |
+| PATCH | `/api/artikel.php?id=5` | Login, penulis atau admin, token CSRF | JSON sebagian | 200 | Mengubah sebagian field |
+| DELETE | `/api/artikel.php?id=5` | Login, penulis atau admin, token CSRF | - | 200 | Menghapus artikel |
+
+**Status error:**
+
+| Status | Kondisi |
+|---|---|
+| 400 | Body bukan JSON valid, `id` tidak valid atau tidak ada, atau validasi gagal (disertai daftar `errors`) |
+| 401 | Request tulis tanpa login |
+| 403 | Token CSRF salah, atau pengguna bukan penulis/admin artikel tersebut |
+| 404 | Artikel tidak ditemukan (artikel draft juga dianggap tidak ada bagi tamu) |
+| 405 | Method selain GET, POST, PUT, PATCH, dan DELETE |
+| 413 | Body lebih dari 64 KB |
+| 415 | `Content-Type` bukan `application/json` |
+| 500 | Kesalahan server atau database (pesan umum, detail hanya di log) |
+
+**Format request dan response:**
+
+Request POST (token CSRF dikirim lewat header `X-CSRF-Token`, nilainya berasal dari session dan disisipkan pada halaman demo):
+
+```
+POST /Lab10Web/lab10_php_oop/api/artikel.php
+Content-Type: application/json
+X-CSRF-Token: <token session>
+
+{"judul":"Belajar REST API","kategori":"Pemrograman","status":"publish","tag":["PHP","Web"],"isi":"REST API memakai HTTP method untuk mengelola resource."}
+```
+
+Response sukses (201):
+
+```json
+{
+  "success": true,
+  "message": "Artikel berhasil ditambahkan",
+  "id": 7,
+  "data": {
+    "id": 7,
+    "judul": "Belajar REST API",
+    "kategori": "Pemrograman",
+    "status": "publish",
+    "tag": ["PHP", "Web"],
+    "isi": "REST API memakai HTTP method untuk mengelola resource.",
+    "penulis": "Suyatno",
+    "created_at": "2026-12-20 10:15:00",
+    "dapat_dikelola": true
+  }
+}
+```
+
+Response gagal validasi (400):
+
+```json
+{
+  "success": false,
+  "message": "Data tidak valid",
+  "errors": ["Judul wajib diisi (maksimal 150 karakter)."]
+}
+```
+
+Response tanpa login (401):
+
+```json
+{ "success": false, "message": "Silakan login terlebih dahulu" }
+```
+
+**Autentikasi:** API memakai session cookie yang sama dengan aplikasi. Karena cookie dikirim otomatis oleh browser, setiap request yang mengubah data juga wajib membawa token CSRF pada header `X-CSRF-Token`. Respons tidak pernah memuat `password_hash` atau data sensitif lain.
 
 ---
 
 ## 6. Langkah Praktikum
 
-### Latihan 1: Class dan Object
+### Latihan 1: Endpoint GET dan Fetch
 
-**Tujuan:** memahami class, object, property, method, constructor, dan visibility.
+**Tujuan:** membuat endpoint yang menghasilkan JSON, lalu menampilkannya di halaman dengan Fetch.
 
-#### Langkah 1: Membuat folder dan file
+#### Langkah 1: Menambah struktur direktori
 
-Dibuat folder `latihan1` beserta `mobil.php`, `mahasiswa.php`, dan `style.css`.
+Ditambahkan direktori `api/` untuk endpoint, `assets/js/` untuk JavaScript, dan `module/artikel/api-demo.php` sebagai halaman pemanggil. Route `artikel/api-demo` didaftarkan pada whitelist `index.php` dan menu "Artikel (API)" ditambahkan pada sidebar.
 
-#### Langkah 2: Praktik class Mobil
+<img width="771" height="839" alt="image" src="https://github.com/user-attachments/assets/2e085aed-88e9-4720-9bf9-0222741a4dae" />
 
-Class `Mobil` memiliki property `private` (`warna`, `merk`, `harga`), constructor dengan nilai default, method `gantiWarna()`, dan method `tampilkanInfo()`. Dua object (`$mobilA` dan `$mobilB`) dibuat dengan operator `new`.
-<img width="1222" height="1004" alt="image" src="https://github.com/user-attachments/assets/bed1a2a3-20c2-434d-a457-d4aacbd06f76" />
+#### Langkah 2: Endpoint GET
+
+`api/artikel.php` mengatur header `Content-Type: application/json; charset=utf-8`, menolak method yang tidak didukung dengan status 405, lalu membaca data melalui method class `Database` (`getArtikelList()` dan `getArtikelDetail()`). Properti koneksi `$conn` bersifat `protected` sehingga tidak diakses langsung dari endpoint, dan enkapsulasi class tetap terjaga. Setiap kesalahan ditangkap dan dijawab dengan status 500 dan pesan umum.
+
+<img width="957" height="567" alt="image" src="https://github.com/user-attachments/assets/431388cd-62eb-4552-a07d-c4e2901a96b3" />
+
+#### Langkah 3: Pengujian pada tab Network
+
+Request GET diperiksa pada DevTools: URL, method, status 200, dan isi response.
+
+<img width="711" height="697" alt="image" src="https://github.com/user-attachments/assets/08e0dfce-91c6-471c-a631-9d7d9740244f" />
+<img width="705" height="518" alt="image" src="https://github.com/user-attachments/assets/6ee9121b-982c-414f-9e60-ed98e3874227" />
 
 
-#### Langkah 3: Hasil class Mobil
+#### Langkah 4: Fetch dan tampilan data
 
-Perubahan warna pada `$mobilA` tidak memengaruhi `$mobilB`, sehingga keduanya terbukti merupakan object yang berbeda.
-<img width="958" height="953" alt="image" src="https://github.com/user-attachments/assets/c927edc3-5119-4710-87be-d35007cb3675" />
+`assets/js/artikel-api.js` memanggil endpoint dengan `fetch()`, memeriksa `response.ok`, mengurai JSON dengan `response.json()`, dan membangun elemen halaman menggunakan `textContent` agar karakter HTML tidak dieksekusi. Tiga kondisi ditangani: *loading* ("Memuat data..."), *empty* ("Belum ada artikel."), dan *error* ("Gagal memuat data: ...").
 
-
-#### Langkah 4: Class Mahasiswa
-
-Class `Mahasiswa` memiliki property `nim`, `nama`, dan `programStudi` (semuanya `private`), constructor untuk mengisi ketiganya, method `tampilkanData()`, dan method `ubahProgramStudi()`. Tiga object dibuat dengan data berbeda.
-
-#### Langkah 5: Hasil class Mahasiswa
-
-Setelah program studi object kedua diubah, data object pertama dan ketiga tetap sama sehingga terbukti setiap object bersifat independen.
-
-<img width="934" height="1032" alt="1  Latihan 1 mahasiswa php" src="https://github.com/user-attachments/assets/a88e1573-9554-4139-b393-5ddec19d4794" />
-
-**Pemenuhan kriteria:**
-
-- Class memiliki property, constructor, dan method sesuai ketentuan.
-- Property dibuat `private` sehingga perubahan hanya dilakukan melalui method.
-- Tiga object dengan data berbeda terbukti independen.
-
----
-
-### Latihan 2: Pengembangan Form
-
-**Tujuan:** membuat class library `Form` yang menghasilkan field text, password, textarea, select, radio, dan checkbox.
-
-#### Langkah 1: Membuat folder dan file
-
-#### Langkah 2: Membuat class `Form.php`
-
-Class `Form` menyimpan daftar field melalui method `addField()` dan mencetak form melalui `displayForm()`. Pengembangan yang dilakukan sesuai Latihan 2:
-
-| Kebutuhan | Implementasi |
-|---|---|
-| Field tanggal lahir | Tipe baru `date` (input `type="date"`) |
-| Atribut `required` | Parameter `["required" => true]` pada `addField()` |
-| Nilai default | Parameter `["value" => ...]` untuk text, select, radio, checkbox (array), dan textarea |
-| Tipe tambahan | `hidden` dan `file` (otomatis menambahkan `enctype="multipart/form-data"`) |
-
-Seluruh nilai yang dicetak melalui escaping `htmlspecialchars()`.
-
-<img width="1316" height="1001" alt="image" src="https://github.com/user-attachments/assets/c779c2c2-b18d-4eb9-bd73-e455e61606a5" />
-
-#### Langkah 3: Menggunakan class Form dan halaman penerima
-
-`form_input.php` membuat object `Form` dengan tujuh field. `terima.php` menerima data POST dan menampilkannya kembali dengan escaping HTML. Nilai checkbox yang berupa array digabung dengan `implode()`, sedangkan password tidak ditampilkan.
-
-#### Langkah 4: Pengujian
-
-Pengujian dilakukan pada setiap jenis input, termasuk checkbox yang mengirim lebih dari satu nilai.
-
-<img width="1139" height="1017" alt="3  form input" src="https://github.com/user-attachments/assets/bc11f5b8-c3dd-4fab-aa4e-fae796bf6b3b" />
-
-- Field tanggal lahir, atribut `required`, dan nilai default sudah ditambahkan.
-- Halaman penerima POST menampilkan kembali data dengan escaping HTML.
-- Seluruh jenis input teruji, termasuk checkbox dengan beberapa nilai.
-
----
-
-### Latihan 3: Class Database
-
-**Tujuan:** mengelola koneksi dan operasi database melalui class `Database` dengan prepared statement.
-
-#### Langkah 1: Membuat folder, database, dan tabel
-
-Dibuat folder `latihan3`, lalu database `latihan_oop` dan tabel `users` melalui phpMyAdmin menggunakan `database.sql`.
-
-#### Langkah 2: Konfigurasi dan class `Database`
-
-Konfigurasi koneksi dipisahkan pada `config.php` dan dimuat oleh constructor class `Database`. Method yang dibuat:
-
-| Method | Fungsi |
-|---|---|
-| `__construct()` | Membuka koneksi MySQLi. Kegagalan dicatat ke log dan diubah menjadi `RuntimeException` dengan pesan umum |
-| `getAllUsers()` | Membaca seluruh data user |
-| `insertUser($nama, $email)` | Menyimpan user dengan prepared statement |
-| `deleteUser($id)` | Menghapus user dengan prepared statement |
-| `query($sql)` | Menjalankan query langsung (tidak untuk input pengguna) |
-| `close()` | Menutup koneksi |
-
-<img width="1179" height="991" alt="image" src="https://github.com/user-attachments/assets/be8327b6-3e6c-4aad-8a0e-b669f3ee2c3b" />
-
-#### Langkah 3: Operasi data
-
-`users.php` menampilkan daftar user, form tambah (dibuat dengan class `Form`), dan tombol hapus (form POST dengan token CSRF). Pengujian mencakup tambah data valid, email tidak valid, email duplikat (kolom `email` bersifat `UNIQUE`), dan hapus data.
-
-#### Jawaban butir 6: mengapa input tidak boleh langsung digabungkan ke string SQL
-
-Jika SQL disusun dengan menyambung string, misalnya `"DELETE FROM users WHERE id = '$id'"`, penyerang dapat mengirim nilai `1' OR '1'='1`. Query berubah menjadi `WHERE id = '1' OR '1'='1'` yang bernilai benar untuk semua baris, sehingga seluruh data terhapus. Kerentanan ini disebut SQL injection (CWE-89, kategori Injection pada OWASP Top 10). Pada prepared statement, perintah SQL dan data dikirim terpisah sehingga input selalu diperlakukan sebagai nilai dan tidak pernah sebagai bagian perintah. Pemakaian `bind_param("i", ...)` juga memaksa nilai berupa angka.
+<img width="1455" height="1019" alt="image" src="https://github.com/user-attachments/assets/925ca595-2337-4c54-a144-9bef1c4215f4" />
+<img width="1448" height="989" alt="image" src="https://github.com/user-attachments/assets/1c09036c-fa8b-4cc1-b163-a335b32d3ef6" />
+<img width="1432" height="993" alt="image" src="https://github.com/user-attachments/assets/622cd104-10b0-4e2b-aed8-0ee771436c60" />
 
 **Pemenuhan kriteria:**
 
-- Koneksi berhasil diuji dan kegagalan koneksi ditangani dengan pesan yang aman.
-- Method membaca, menyimpan, dan menghapus data memakai prepared statement.
-- Pesan berhasil atau gagal ditampilkan pada setiap operasi.
+- Endpoint GET menghasilkan JSON valid dengan status HTTP yang sesuai.
+- Halaman frontend mengambil data dengan Fetch dan menampilkan state loading, empty, dan error.
+- Struktur modular Praktikum 10 dan 11 dipertahankan.
 
 ---
 
-### Tugas Integrasi Utama: CRUD Modular dengan OOP
+### Latihan 2: Mengirim Data dengan POST
 
-**Tujuan:** mengimplementasikan konsep OOP dan framework modular pada aplikasi CRUD data barang dari Praktikum 9, dengan hasil akhir memakai class library dan struktur modular.
+**Tujuan:** membuat data baru dari browser tanpa memuat ulang halaman, dengan validasi dan autentikasi.
 
-#### Langkah 1: Membuat struktur direktori
+#### Langkah 1: Endpoint POST
 
-Project dibuat pada folder `lab10_php_oop` dengan direktori `class`, `module`, `template`, `helpers`, dan `assets`. Modul CRUD diberi nama `barang` sesuai domain data.
+Endpoint memeriksa berurutan: login (401), token CSRF pada header (403), `Content-Type` JSON (415), isi JSON (400), lalu validasi field memakai `validasiArtikel()` (400 beserta daftar `errors`). Data disimpan dengan prepared statement melalui `$db->insert()`, penulis diambil dari session (bukan dari body), dan respons berupa status 201 dengan data artikel yang baru dibuat.
 
-Pemetaan dari project Praktikum 9:
+#### Langkah 2: Form dan Fetch POST
 
-| Praktikum 9 | Praktikum 10 |
-|---|---|
-| `config/database.php` | `config.php` (dipakai oleh class `Database`) |
-| `modules/barang/list.php`, `add.php`, `edit.php`, `delete.php` | `module/barang/index.php`, `tambah.php`, `ubah.php`, `hapus.php` |
-| `views/header.php`, `footer.php`, `404.php` | `template/header.php`, `sidebar.php`, `footer.php`, `404.php` |
-| `helpers/functions.php` | `helpers/functions.php` (disesuaikan dengan URL baru) |
-| Query MySQLi langsung di setiap modul | Method class `Database` |
-| Form HTML manual | Class `Form` melalui fungsi `formBarang()` |
-| Router `?page=barang/list` | Router `PATH_INFO`, misalnya `/barang/index` |
+Form pada halaman demo dikirim dengan `fetch()` method POST, header `Content-Type: application/json`, dan header `X-CSRF-Token`. Setelah berhasil, form dikosongkan dan daftar artikel dimuat ulang tanpa reload halaman.
 
-<img width="1169" height="775" alt="image" src="https://github.com/user-attachments/assets/bee5dc2f-5fff-4def-bf11-99b0096d46f1" />
+<img width="1648" height="1024" alt="image" src="https://github.com/user-attachments/assets/3c1b2e4f-10fe-4197-bbcb-0f4a58abe407" />
 
-#### Langkah 2: Memindahkan konfigurasi ke `config.php`
+<img width="681" height="924" alt="image" src="https://github.com/user-attachments/assets/eceec36f-4b88-4632-87b1-60e9e4a77d19" />
+<img width="668" height="650" alt="image" src="https://github.com/user-attachments/assets/11528515-38ad-42c4-b763-d1decd597964" />
 
-Konfigurasi koneksi (`host`, `username`, `password`, `db_name`) disimpan pada `config.php` dan dibaca oleh constructor class `Database`.
+<img width="1613" height="899" alt="image" src="https://github.com/user-attachments/assets/58d37570-b0e6-43e9-a7d5-86c49a4ec518" />
 
-#### Langkah 3: Menempatkan class library di `class/`
+#### Langkah 3: Pengujian penolakan
 
-`class/Database.php` menyediakan koneksi dan method `query()`, `getAll()`, `get()`, `insert()`, `update()`, dan `delete()` yang seluruhnya memakai prepared statement. Nama tabel dibatasi whitelist (`$allowedTables`) dan nama kolom divalidasi dengan regex, karena nama tabel dan kolom tidak dapat dijadikan parameter prepared statement. `class/Form.php` adalah class `Form` dari Latihan 2 yang ditambah teks bantuan (`help`). Function umum (escaping, CSRF, validasi, upload gambar, pesan notifikasi) berada di `helpers/functions.php`.
+Request yang tidak valid atau tidak berwenang ditolak server dengan JSON, bukan redirect HTML.
 
-#### Langkah 4: Membuat front controller, routing, dan `.htaccess`
+<img width="1729" height="935" alt="image" src="https://github.com/user-attachments/assets/d0def5b0-ae21-40a6-ad31-fc8f07654461" />
 
-`index.php` menjadi gerbang utama. Router membaca `PATH_INFO`, memecahnya menjadi segmen modul, halaman, dan parameter, lalu mencocokkannya dengan whitelist rute. Rute yang tidak terdaftar atau memiliki segmen berlebih menghasilkan status 404. Konten modul ditampung dengan `ob_start()` sebelum template dicetak agar redirect setelah tambah, ubah, dan hapus tetap berfungsi.
-
-`.htaccess` meneruskan URL yang bukan file atau direktori fisik ke `index.php`, dan memblokir akses langsung (403) ke `class/`, `module/`, `template/`, `helpers/`, dan `config.php`.
-
-<img width="1155" height="847" alt="forbiden " src="https://github.com/user-attachments/assets/58ec826c-d50e-499c-bfe3-8e5d9b360141" />
-
-#### Langkah 5: Membuat template
-
-Template terdiri dari `header.php` (dokumen HTML, judul, sidebar, dan pesan notifikasi), `sidebar.php` (menu dengan penanda rute aktif), dan `footer.php`. Seluruh tautan dan aset memakai fungsi `url()` berbasis `BASE_URL` sehingga CSS dan gambar tetap termuat pada URL bertingkat.
-
-#### Langkah 6: Membuat modul CRUD di `module/barang/`
-
-| Modul | Penjelasan |
-|---|---|
-| `index.php` | Membaca data melalui `$db->getAll()` dan menampilkannya dalam tabel |
-| `tambah.php` | Validasi input, unggah gambar, lalu `$db->insert()`. Form dibuat dengan class `Form` |
-| `ubah.php` | Mengambil data melalui `$db->get()`, form terisi nilai lama, lalu `$db->update()`. Gambar lama dihapus jika diganti |
-| `hapus.php` | Hanya menerima POST dengan token CSRF, lalu `$db->delete()` |
-
-#### Langkah 7: Pengujian CRUD
-
-| Pengujian | Hasil yang diharapkan |
-|---|---|
-| Membuka `/lab10_php_oop/` | Daftar barang tampil (rute default) |
-| Upload file bukan gambar | Ditolak dengan pesan error |
-| Ubah barang dan ganti gambar | Data berubah, gambar lama terhapus |
-| Hapus barang | Muncul konfirmasi, data terhapus |
-| Membuka `/admin/rahasia` | Halaman 404 |
-
-<img width="952" height="970" alt="image" src="https://github.com/user-attachments/assets/18444ac8-cffe-4755-a279-dedb2c37155d" />
-
-<img width="943" height="906" alt="image" src="https://github.com/user-attachments/assets/5762ff70-7ccf-4f30-831c-1774782922e1" />
-
-<img width="945" height="956" alt="image" src="https://github.com/user-attachments/assets/7f853460-4f3b-45e6-8095-c2a8adef0f01" />
-
-<img width="1164" height="1037" alt="6  404 not found" src="https://github.com/user-attachments/assets/b17e3533-a547-456c-bfd1-5a0c7d13eb36" />
+<img width="1725" height="993" alt="image" src="https://github.com/user-attachments/assets/86942b07-71f4-4915-a4ef-aef12ab20d3d" />
 
 **Pemenuhan kriteria:**
 
-- Class `Form.php` dan `Database.php` berada di `class/`, dan konfigurasi koneksi dipindahkan ke `config.php`.
-- Form tambah dan ubah dibangun dengan class `Form`, sedangkan seluruh operasi data memakai class `Database`.
-- Halaman CRUD dikelompokkan pada `module/barang/` dan memakai template bersama (header, sidebar, footer).
-- `index.php` berperan sebagai front controller dengan routing whitelist dan halaman 404.
-- `.htaccess` membuat URL tidak perlu menuliskan `index.php`.
-- Seluruh operasi CRUD, navigasi, dan penanganan halaman tidak ditemukan teruji.
+- POST hanya dapat dipakai pengguna yang sudah login.
+- Input divalidasi di server dan data tersimpan di database.
+- Error dikirim sebagai JSON dengan status 400, 401, dan 405.
 
-**Penyesuaian dari contoh modul dan peningkatan keamanan:**
+---
+
+### Pengayaan: PUT, PATCH, dan DELETE
+
+Method PUT mengganti artikel secara utuh (seluruh field wajib dikirim), PATCH hanya mengubah field yang dikirim (sisanya memakai nilai lama lalu divalidasi ulang), dan DELETE menghapus artikel. ID dikirim lewat query string (`?id=5`) dan divalidasi sebagai bilangan bulat. Ketiga method memakai prepared statement, wajib login dan token CSRF, serta hanya boleh dilakukan penulis artikel atau admin (403 jika bukan). Pada halaman demo, tombol Ubah memakai PUT dan tombol Hapus memakai DELETE.
+
+<img width="1716" height="985" alt="image" src="https://github.com/user-attachments/assets/d1375cc9-d920-4147-a77e-b30f5ebad6ee" />
+
+<img width="1720" height="959" alt="image" src="https://github.com/user-attachments/assets/003d3267-9a6f-41ec-97a8-e5c1347c1baf" />
+
+---
+
+### Pengujian Keamanan Tampilan dan Integrasi
+
+Judul artikel berisi tag HTML (misalnya `<h1></h1>`) harus tampil sebagai teks biasa, bukan dieksekusi. Fitur CRUD dan autentikasi dari Praktikum 10 dan 11 diuji ulang agar tetap berjalan.
+
+<img width="1032" height="907" alt="image" src="https://github.com/user-attachments/assets/426cd94b-08fe-45af-8ab1-b3eb5f8fdc02" />
+
+<img width="1039" height="909" alt="image" src="https://github.com/user-attachments/assets/24221a08-2bc8-4cf9-b6b3-f5653ae7e980" />
+
+### Skenario Pengujian API
+
+| No | Skenario | Cara menguji | Hasil yang diharapkan |
+|---|---|---|---|
+| 1 | GET endpoint artikel | Buka `/api/artikel.php` | Status 200, JSON daftar artikel |
+| 2 | GET saat tabel kosong | Opsional, pada data uji | `data` berupa array kosong |
+| 3 | POST tanpa judul/isi | Console (lihat snippet 1) | Status 400 dan pesan validasi |
+| 4 | POST tanpa login | Kirim form di jendela incognito | Status 401 dan JSON |
+| 5 | POST valid setelah login | Kirim form di halaman demo | Status 201, data tersimpan |
+| 6 | Method tidak didukung | Console (lihat snippet 2) | Status 405 |
+| 7 | Database tidak tersedia | Matikan MySQL, buka endpoint | Status 500, pesan umum |
+| 8 | Fetch gagal jaringan | DevTools Network pilih Offline, jalankan `loadArtikel()` di Console | Pesan "Gagal memuat data" tampil di halaman |
+| 9 | Data berisi karakter HTML | Simpan judul `<b>uji</b>` | Tampil sebagai teks |
+
+Snippet untuk Console pada halaman demo (setelah login):
+
+```js
+// Snippet 1: POST dengan judul dan isi kosong (harus 400)
+const app = document.getElementById('artikel-app');
+fetch(app.dataset.api, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': app.dataset.csrf },
+  body: JSON.stringify({ judul: '', isi: '' })
+}).then(r => r.json().then(j => console.log(r.status, j)));
+
+// Snippet 2: method yang tidak didukung (harus 405)
+fetch(app.dataset.api, { method: 'OPTIONS' }).then(r => console.log(r.status));
+```
+
+### Penyesuaian dari Contoh Modul
 
 | Penyesuaian | Alasan |
 |---|---|
-| Constructor `Database` dibungkus `try/catch` | Pada PHP 8.1 ke atas, kegagalan koneksi melempar `mysqli_sql_exception` sehingga pengecekan `connect_error` saja tidak cukup dan pesan error mentah dapat tampil ke pengguna |
-| `Database` generik dengan whitelist tabel dan validasi nama kolom | Nama tabel dan kolom tidak dapat diparameterkan sehingga harus dibatasi |
-| `BASE_URL` dan fungsi `url()` | Pada URL bertingkat (`/barang/ubah/5`), path relatif ke CSS dan gambar akan salah |
-| `ob_start()` pada router | Modul melakukan redirect dengan `header()`, yang gagal jika template sudah mencetak output (*headers already sent*) |
-| Penghapusan lewat form POST dengan token CSRF | Mencegah data terhapus hanya karena URL dibuka |
-| Upload gambar divalidasi (`getimagesize()`, whitelist tipe, batas 2 MB, nama file diacak) | Mencegah unggahan file berbahaya |
-| Seluruh output melalui `e()` | Mencegah XSS |
-| `.htaccess` memblokir akses langsung ke direktori internal | Mencegah eksekusi file di luar router |
+| Endpoint memakai method `Database` (`getArtikelList()`, `getArtikelDetail()`, `insert()`, `update()`, `delete()`), bukan `$db->conn` | `$conn` bersifat `protected`, dan enkapsulasi class dipertahankan |
+| Validasi memakai `validasiArtikel()` yang sama dengan form biasa | Aturan validasi konsisten antara halaman web dan API |
+| Token CSRF dikirim lewat header `X-CSRF-Token` | API memakai session cookie yang rawan CSRF, dan request JSON tidak punya field form |
+| Endpoint menolak `Content-Type` selain JSON (415) dan body lebih dari 64 KB (413) | Pemeriksaan input sebelum diproses |
+| `display_errors` dimatikan pada endpoint | Peringatan PHP yang tercetak akan merusak format JSON |
+| URL API dan token dibaca dari atribut `data-*` yang dibuat PHP | Nama folder project tidak ditulis langsung di JavaScript |
+| Artikel draft disembunyikan dari tamu (404) | Tamu tidak boleh mengetahui keberadaan artikel yang belum terbit |
+| Hanya penulis atau admin yang boleh PUT, PATCH, dan DELETE | Mencegah pengguna lain mengubah artikel dengan menebak ID |
 
 ---
 
@@ -361,10 +312,12 @@ Template terdiri dari `header.php` (dokumen HTML, judul, sidebar, dan pesan noti
 
 | No | Kendala | Penyebab | Solusi |
 |---|---|---|---|
-| 1 | `Fatal error: Uncaught mysqli_sql_exception` saat koneksi database gagal (Latihan 3) | Pada PHP 8.1 ke atas, `new mysqli()` melempar exception, sedangkan contoh modul hanya memeriksa `connect_error` | Membungkus pembuatan koneksi dengan `try/catch` dan melempar `RuntimeException` dengan pesan umum. Detail error dicatat ke log |
-| 2 | Form ubah tidak menampilkan data lama, dan file gambar tidak terkirim | Class `Form` pada contoh modul belum mendukung nilai awal dan tidak menambahkan `enctype="multipart/form-data"` | Menambah parameter `value` pada `addField()`, tipe `file` dan `hidden`, serta `enctype` otomatis jika ada field `file` |
-| 3 | URL `/barang/index` menghasilkan 404 dari Apache (bukan dari router) | `RewriteBase` tidak sama dengan folder project, atau `mod_rewrite` dan `AllowOverride` belum aktif | Menyesuaikan `RewriteBase` menjadi `/Lab10Web/lab10_php_oop/`, mengaktifkan `mod_rewrite`, memastikan `AllowOverride All`, lalu me-restart Apache |
+| 1 | `Cannot access protected property Database::$conn` saat memakai kode contoh modul | Contoh modul memakai `$db->conn`, padahal properti tersebut `protected` | Menambah method publik pada `Database` dan memanggilnya dari endpoint |
+| 2 | Respons API diawali pesan peringatan PHP sehingga `response.json()` gagal | `display_errors` aktif dan peringatan tercetak sebelum JSON | Mematikan `display_errors` pada endpoint dan mencatat error ke log |
+| 3 | POST dari form selalu dijawab 403 "Token CSRF tidak valid" | Token tidak ikut dikirim pada request Fetch | Menyisipkan token ke atribut `data-csrf` dan mengirimnya lewat header `X-CSRF-Token` |
+| 4 | Fetch ke `/Lab10Web/api/artikel.php` menghasilkan 404 | Prefix URL pada contoh modul tidak sesuai dengan folder project (`lab10_php_oop`) | Membuat URL API dengan `url()` di PHP dan membacanya dari atribut `data-api` |
+| 5 | Perubahan pada `artikel-api.js` tidak terlihat di browser | File JavaScript lama masih tersimpan di cache browser | Memuat ulang dengan Ctrl + F5 atau mencentang Disable cache pada DevTools |
 
 ## 8. Kesimpulan
 
-Pendekatan OOP mengelompokkan data dan perilaku dalam class sehingga kode lebih terorganisasi dan dapat dipakai ulang. Class library `Form` dan `Database` memisahkan pembuatan form dan akses data dari halaman aplikasi, sedangkan front controller dengan routing whitelist memusatkan pengaturan alur permintaan. Pada Tugas Integrasi, aplikasi CRUD dari Praktikum 9 berhasil dipindahkan ke struktur `class`, `module`, dan `template` tanpa mengubah fiturnya, dan penambahan fitur baru cukup dilakukan dengan membuat modul baru serta mendaftarkan rutenya.
+REST API memisahkan penyediaan data dari tampilan: server menghasilkan JSON dengan status HTTP yang jelas, sedangkan browser mengambil dan menampilkan data dengan Fetch tanpa memuat ulang halaman. Pada praktikum ini, endpoint `api/artikel.php` memakai ulang class `Database`, validasi, dan sistem login dari Praktikum 10 dan 11. Endpoint yang mengubah data wajib melewati autentikasi, otorisasi, validasi server, dan perlindungan CSRF, sedangkan tampilan di sisi browser memakai `textContent` agar data pengguna tidak dieksekusi sebagai HTML.
